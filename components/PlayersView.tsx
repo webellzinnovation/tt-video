@@ -113,7 +113,18 @@ export const PlayersView: React.FC<PlayersViewProps> = ({ players, onBack, onUpd
                                 </button>
                             </div>
                         )}
-                        <p className="text-lime-400 font-medium mt-1">{selectedPlayer.style}</p>
+                        <div className="mt-2 flex flex-col gap-1">
+                             <div className="inline-flex items-center">
+                                <span className="bg-lime-500/10 text-lime-400 text-sm font-bold px-2 py-0.5 rounded border border-lime-500/20">
+                                    {selectedPlayer.style}
+                                </span>
+                             </div>
+                             {selectedPlayer.detailedStyleDescription && (
+                                 <p className="text-slate-400 text-sm italic border-l-2 border-slate-700 pl-3 py-1">
+                                     "{selectedPlayer.detailedStyleDescription}"
+                                 </p>
+                             )}
+                        </div>
                       </div>
                       <div className="text-sm text-slate-400 bg-slate-900 py-1 px-3 rounded-full border border-slate-800 shrink-0">
                           Last Updated: {new Date(selectedPlayer.lastUpdated).toLocaleDateString()}

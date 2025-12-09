@@ -126,7 +126,8 @@ export const synthesizePlayerProfile = async (currentProfile: Player | null, new
       Task:
       1. Create/Update a "Master Overview" that synthesizes the player's long-term development. Mention if they are improving or if new issues are appearing.
       2. Create a refined list of "Aggregated Strengths" (max 5) and "Aggregated Weaknesses" (max 5) based on the combined evidence.
-      3. Determine the player's overall "Style".
+      3. Determine the player's overall "Style" (short label, e.g., "Offensive Looper").
+      4. Provide a "detailedStyleDescription" (1-2 sentences) explaining the nuances of their playing style, grip, or tendencies.
       
       Return JSON.
       `;
@@ -142,11 +143,12 @@ export const synthesizePlayerProfile = async (currentProfile: Player | null, new
                   properties: {
                       name: { type: Type.STRING },
                       style: { type: Type.STRING },
+                      detailedStyleDescription: { type: Type.STRING },
                       overview: { type: Type.STRING },
                       strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
                       weaknesses: { type: Type.ARRAY, items: { type: Type.STRING } }
                   },
-                  required: ["style", "overview", "strengths", "weaknesses"]
+                  required: ["style", "detailedStyleDescription", "overview", "strengths", "weaknesses"]
               }
           }
       });

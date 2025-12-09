@@ -20,6 +20,7 @@ export interface Player {
   id: string;
   name: string;
   style: string;
+  detailedStyleDescription: string; // Nuanced description of the style
   overview: string; // Long-term AI summary of the player
   strengths: string[]; // Aggregated strengths
   weaknesses: string[]; // Aggregated weaknesses

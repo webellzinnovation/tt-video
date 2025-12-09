@@ -145,6 +145,7 @@ const App: React.FC = () => {
           id: crypto.randomUUID(),
           name: newPlayerName.trim(),
           style: 'New Player',
+          detailedStyleDescription: 'Profile created. Awaiting match analysis for style details.',
           overview: 'New player profile created.',
           strengths: [],
           weaknesses: [],
