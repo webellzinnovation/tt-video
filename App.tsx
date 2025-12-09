@@ -4,6 +4,7 @@ import { AnalysisData, AppState, Player, ViewMode } from './types';
 import { ChatCoach } from './components/ChatCoach';
 import { Button } from './components/Button';
 import { PlayersView } from './components/PlayersView';
+import { SettingsModal } from './components/SettingsModal';
 
 // Helper to extract frames from a video file
 const extractFrames = async (videoFile: File, numFrames: number = 10): Promise<string[]> => {
@@ -69,6 +70,7 @@ const App: React.FC = () => {
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisData | null>(null);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   
   // Player State with robust persistence
   const [players, setPlayers] = useState<Player[]>(() => {
@@ -283,6 +285,7 @@ const App: React.FC = () => {
   if (viewMode === ViewMode.PLAYERS) {
       return (
           <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col md:flex-row overflow-hidden font-sans">
+               <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
                <aside className="w-full md:w-20 lg:w-64 bg-slate-900 border-r border-slate-800 flex flex-col items-center lg:items-start p-4 shrink-0 z-20">
                     <div className="flex items-center gap-3 mb-8 cursor-pointer" onClick={() => setViewMode(ViewMode.ANALYSIS)}>
                         <div className="w-10 h-10 bg-gradient-to-br from-lime-400 to-green-600 rounded-lg flex items-center justify-center shadow-lg shadow-lime-900/20">
@@ -293,7 +296,7 @@ const App: React.FC = () => {
                         </div>
                         <span className="hidden lg:block text-xl font-bold tracking-tight text-white">SmashAI</span>
                     </div>
-                    <nav className="flex flex-col gap-4 w-full">
+                    <nav className="flex flex-col gap-4 w-full flex-1">
                         <button onClick={() => setViewMode(ViewMode.ANALYSIS)} className="flex items-center gap-3 p-3 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition-colors">
                             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
                             <span className="hidden lg:block font-medium">Video Analysis</span>
@@ -303,6 +306,10 @@ const App: React.FC = () => {
                             <span className="hidden lg:block font-medium">Players & History</span>
                         </button>
                     </nav>
+                    <button onClick={() => setIsSettingsOpen(true)} className="flex items-center gap-3 p-3 rounded-lg text-slate-500 hover:bg-slate-800 hover:text-white transition-colors w-full mt-auto">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                        <span className="hidden lg:block font-medium">Settings</span>
+                    </button>
                </aside>
                <main className="flex-1 flex flex-col h-screen overflow-hidden">
                    <PlayersView 
@@ -320,6 +327,16 @@ const App: React.FC = () => {
   if (viewMode === ViewMode.ANALYSIS && !activePlayerId) {
       return (
           <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6">
+              <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+              {/* Settings Button absolute positioned for this view */}
+              <button 
+                onClick={() => setIsSettingsOpen(true)}
+                className="absolute top-6 right-6 p-2 text-slate-500 hover:text-white transition-colors"
+                title="Settings"
+              >
+                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+              </button>
+
               <div className="w-full max-w-3xl animate-fade-in-up">
                   <div className="text-center mb-10">
                       <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-lime-400 to-green-600 rounded-2xl shadow-2xl shadow-lime-900/40 mb-6">
@@ -399,7 +416,7 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col md:flex-row overflow-hidden font-sans">
-      
+      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
       {/* Sidebar Navigation */}
       <aside className="w-full md:w-20 lg:w-64 bg-slate-900 border-r border-slate-800 flex flex-col items-center lg:items-start p-4 shrink-0 z-20">
         <div className="flex items-center gap-3 mb-8 cursor-pointer" onClick={() => setViewMode(ViewMode.ANALYSIS)}>
@@ -430,7 +447,7 @@ const App: React.FC = () => {
             </div>
         </div>
 
-        <nav className="flex flex-col gap-4 w-full">
+        <nav className="flex flex-col gap-4 w-full flex-1">
             <button onClick={() => setViewMode(ViewMode.ANALYSIS)} className="flex items-center gap-3 p-3 rounded-lg bg-slate-800 text-lime-400 shadow-md">
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
                 <span className="hidden lg:block font-medium">Video Analysis</span>
@@ -440,6 +457,10 @@ const App: React.FC = () => {
                 <span className="hidden lg:block font-medium">Players & History</span>
             </button>
         </nav>
+        <button onClick={() => setIsSettingsOpen(true)} className="flex items-center gap-3 p-3 rounded-lg text-slate-500 hover:bg-slate-800 hover:text-white transition-colors w-full mt-auto">
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+            <span className="hidden lg:block font-medium">Settings</span>
+        </button>
       </aside>
 
       {/* Main Content Area */}

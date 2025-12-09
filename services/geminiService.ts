@@ -1,12 +1,39 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { AnalysisData, Player } from "../types";
 
-const apiKey = process.env.API_KEY;
-if (!apiKey) {
-  console.error("API_KEY is missing in process.env");
-}
+// Dynamic API Key Management
+const getEffectiveKey = () => {
+  try {
+    return localStorage.getItem('smashai_api_key') || process.env.API_KEY || 'dummy-key';
+  } catch (e) {
+    return process.env.API_KEY || 'dummy-key';
+  }
+};
 
-const ai = new GoogleGenAI({ apiKey: apiKey || 'dummy-key-for-build' });
+// Initialize client (this reference will be updated if key changes)
+let ai = new GoogleGenAI({ apiKey: getEffectiveKey() });
+
+export const updateApiKey = (key: string) => {
+  try {
+    if (key.trim()) {
+      localStorage.setItem('smashai_api_key', key.trim());
+    } else {
+      localStorage.removeItem('smashai_api_key');
+    }
+    // Re-initialize client with new key
+    ai = new GoogleGenAI({ apiKey: getEffectiveKey() });
+  } catch (e) {
+    console.error("Failed to save API key", e);
+  }
+};
+
+export const getStoredApiKey = () => {
+  try {
+     return localStorage.getItem('smashai_api_key') || '';
+  } catch (e) {
+     return '';
+  }
+};
 
 // System instruction for the coach persona
 const COACH_SYSTEM_INSTRUCTION = `You are SmashAI, a world-class expert table tennis coach. 
