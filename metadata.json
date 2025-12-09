@@ -1,0 +1,8 @@
+{
+  "name": "SmashAI Coach",
+  "description": "AI-powered table tennis video analysis and personal coaching assistant using Gemini.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
