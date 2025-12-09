@@ -19,117 +19,143 @@ When analyzing videos or chatting, focus on:
 4. Mental game.
 Always provide actionable advice. Short, punchy sentences are preferred for chat.`;
 
-export const analyzeVideoFrames = async (base64Frames: string[]): Promise<AnalysisData> => {
-  try {
-    const model = "gemini-3-pro-preview"; // REQUIRED: Video understanding
-    
-    // Prepare the parts: A prompt followed by the image frames
-    const parts: any[] = [
-      {
-        text: `Analyze this table tennis sequence. Break down the technique of the primary player.
-        Identify the primary player (closest or most visible).
-        Suggest a nickname for the player based on their visual appearance or style (e.g. "Red Shirt Looper" or "Forehand Dominator").
-        Return the response in JSON format.`
+// Helper for exponential backoff
+async function retryOperation<T>(operation: () => Promise<T>, retries = 3, initialDelay = 2000): Promise<T> {
+  let lastError: any;
+  
+  for (let i = 0; i < retries; i++) {
+    try {
+      return await operation();
+    } catch (error: any) {
+      lastError = error;
+      // Check for 429 (Too Many Requests) or 503 (Service Unavailable)
+      if (error.status === 429 || error.code === 429 || error.message?.includes('429') || error.status === 503) {
+        const delay = initialDelay * Math.pow(2, i);
+        console.warn(`API Rate Limit/Error (Attempt ${i + 1}/${retries}). Retrying in ${delay}ms...`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
       }
-    ];
+      throw error; // Throw other errors immediately
+    }
+  }
+  throw lastError;
+}
 
-    // Add images
-    base64Frames.forEach(frame => {
-      // frame is data:image/jpeg;base64,.....
-      const base64Data = frame.split(',')[1];
-      parts.push({
-        inlineData: {
-          mimeType: 'image/jpeg',
-          data: base64Data
+export const analyzeVideoFrames = async (base64Frames: string[]): Promise<AnalysisData> => {
+  return retryOperation(async () => {
+    try {
+      const model = "gemini-3-pro-preview"; // REQUIRED: Video understanding
+      
+      // Prepare the parts: A prompt followed by the image frames
+      const parts: any[] = [
+        {
+          text: `Analyze this table tennis sequence. Break down the technique of the primary player.
+          Identify the primary player (closest or most visible).
+          Suggest a nickname for the player based on their visual appearance or style (e.g. "Red Shirt Looper" or "Forehand Dominator").
+          Return the response in JSON format.`
+        }
+      ];
+
+      // Add images
+      base64Frames.forEach(frame => {
+        // frame is data:image/jpeg;base64,.....
+        const base64Data = frame.split(',')[1];
+        parts.push({
+          inlineData: {
+            mimeType: 'image/jpeg',
+            data: base64Data
+          }
+        });
+      });
+
+      const response = await ai.models.generateContent({
+        model: model,
+        contents: { parts },
+        config: {
+          systemInstruction: COACH_SYSTEM_INSTRUCTION,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              summary: { type: Type.STRING },
+              playerStyle: { type: Type.STRING },
+              suggestedName: { type: Type.STRING, description: "A nickname based on visual appearance or playing style" },
+              strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+              weaknesses: { type: Type.ARRAY, items: { type: Type.STRING } },
+              coachingTips: { type: Type.ARRAY, items: { type: Type.STRING } },
+            },
+            required: ["summary", "playerStyle", "strengths", "weaknesses", "coachingTips", "suggestedName"]
+          }
         }
       });
-    });
 
-    const response = await ai.models.generateContent({
-      model: model,
-      contents: { parts },
-      config: {
-        systemInstruction: COACH_SYSTEM_INSTRUCTION,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            summary: { type: Type.STRING },
-            playerStyle: { type: Type.STRING },
-            suggestedName: { type: Type.STRING, description: "A nickname based on visual appearance or playing style" },
-            strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
-            weaknesses: { type: Type.ARRAY, items: { type: Type.STRING } },
-            coachingTips: { type: Type.ARRAY, items: { type: Type.STRING } },
-          },
-          required: ["summary", "playerStyle", "strengths", "weaknesses", "coachingTips", "suggestedName"]
-        }
+      if (response.text) {
+        const result = JSON.parse(response.text);
+        // Add local metadata
+        return {
+            ...result,
+            id: crypto.randomUUID(),
+            timestamp: Date.now()
+        } as AnalysisData;
       }
-    });
+      throw new Error("No text response from model");
 
-    if (response.text) {
-      const result = JSON.parse(response.text);
-      // Add local metadata
-      return {
-          ...result,
-          id: crypto.randomUUID(),
-          timestamp: Date.now()
-      } as AnalysisData;
+    } catch (error) {
+      console.error("Analysis failed:", error);
+      throw error;
     }
-    throw new Error("No text response from model");
-
-  } catch (error) {
-    console.error("Analysis failed:", error);
-    throw error;
-  }
+  });
 };
 
 export const synthesizePlayerProfile = async (currentProfile: Player | null, newAnalysis: AnalysisData): Promise<Omit<Player, 'id' | 'history' | 'lastUpdated'>> => {
-    const model = "gemini-3-pro-preview";
-    
-    const prompt = `
-    You are updating a table tennis player's master coaching profile.
-    
-    Current Profile Overview: ${currentProfile ? currentProfile.overview : "New Player"}
-    Current Strengths: ${currentProfile ? currentProfile.strengths.join(", ") : "None"}
-    Current Weaknesses: ${currentProfile ? currentProfile.weaknesses.join(", ") : "None"}
-    
-    New Match Analysis Summary: ${newAnalysis.summary}
-    New Match Strengths: ${newAnalysis.strengths.join(", ")}
-    New Match Weaknesses: ${newAnalysis.weaknesses.join(", ")}
-    New Match Style: ${newAnalysis.playerStyle}
+    return retryOperation(async () => {
+      const model = "gemini-3-pro-preview";
+      
+      const prompt = `
+      You are updating a table tennis player's master coaching profile.
+      
+      Current Profile Overview: ${currentProfile ? currentProfile.overview : "New Player"}
+      Current Strengths: ${currentProfile ? currentProfile.strengths.join(", ") : "None"}
+      Current Weaknesses: ${currentProfile ? currentProfile.weaknesses.join(", ") : "None"}
+      
+      New Match Analysis Summary: ${newAnalysis.summary}
+      New Match Strengths: ${newAnalysis.strengths.join(", ")}
+      New Match Weaknesses: ${newAnalysis.weaknesses.join(", ")}
+      New Match Style: ${newAnalysis.playerStyle}
 
-    Task:
-    1. Create/Update a "Master Overview" that synthesizes the player's long-term development. Mention if they are improving or if new issues are appearing.
-    2. Create a refined list of "Aggregated Strengths" (max 5) and "Aggregated Weaknesses" (max 5) based on the combined evidence.
-    3. Determine the player's overall "Style".
-    
-    Return JSON.
-    `;
+      Task:
+      1. Create/Update a "Master Overview" that synthesizes the player's long-term development. Mention if they are improving or if new issues are appearing.
+      2. Create a refined list of "Aggregated Strengths" (max 5) and "Aggregated Weaknesses" (max 5) based on the combined evidence.
+      3. Determine the player's overall "Style".
+      
+      Return JSON.
+      `;
 
-    const response = await ai.models.generateContent({
-        model: model,
-        contents: { parts: [{ text: prompt }] },
-        config: {
-            systemInstruction: COACH_SYSTEM_INSTRUCTION,
-            responseMimeType: "application/json",
-            responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                    name: { type: Type.STRING },
-                    style: { type: Type.STRING },
-                    overview: { type: Type.STRING },
-                    strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
-                    weaknesses: { type: Type.ARRAY, items: { type: Type.STRING } }
-                },
-                required: ["style", "overview", "strengths", "weaknesses"]
-            }
-        }
+      const response = await ai.models.generateContent({
+          model: model,
+          contents: { parts: [{ text: prompt }] },
+          config: {
+              systemInstruction: COACH_SYSTEM_INSTRUCTION,
+              responseMimeType: "application/json",
+              responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                      name: { type: Type.STRING },
+                      style: { type: Type.STRING },
+                      overview: { type: Type.STRING },
+                      strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      weaknesses: { type: Type.ARRAY, items: { type: Type.STRING } }
+                  },
+                  required: ["style", "overview", "strengths", "weaknesses"]
+              }
+          }
+      });
+
+      if (response.text) {
+          return JSON.parse(response.text);
+      }
+      throw new Error("Failed to synthesize profile");
     });
-
-    if (response.text) {
-        return JSON.parse(response.text);
-    }
-    throw new Error("Failed to synthesize profile");
 };
 
 export const createChatSession = () => {

@@ -64,22 +64,28 @@ const extractFrames = async (videoFile: File, numFrames: number = 10): Promise<s
 
 const App: React.FC = () => {
   const [appState, setAppState] = useState<AppState>(AppState.IDLE);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.ANALYSIS);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisData | null>(null);
   
-  // Player State
+  // Player State with robust persistence
   const [players, setPlayers] = useState<Player[]>(() => {
-    const saved = localStorage.getItem('smashai_players');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('smashai_players');
+      return saved ? JSON.parse(saved) : [];
+    } catch (error) {
+      console.error("Failed to parse player data from localStorage", error);
+      return [];
+    }
   });
   const [isSavingPlayer, setIsSavingPlayer] = useState(false);
-  const [showSaveDialog, setShowSaveDialog] = useState(false);
   
-  // Session Player Context (Pre-selection)
-  const [sessionPlayerId, setSessionPlayerId] = useState<string>('');
-  const [sessionNewPlayerName, setSessionNewPlayerName] = useState<string>('');
+  // Active Player Context
+  const [activePlayerId, setActivePlayerId] = useState<string | null>(null);
+  const [isCreatingPlayer, setIsCreatingPlayer] = useState(false);
+  const [newPlayerName, setNewPlayerName] = useState('');
 
   // Camera & Recording State
   const [isCameraMode, setIsCameraMode] = useState(false);
@@ -91,8 +97,13 @@ const App: React.FC = () => {
   
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Persistence Effect
   useEffect(() => {
-    localStorage.setItem('smashai_players', JSON.stringify(players));
+    try {
+      localStorage.setItem('smashai_players', JSON.stringify(players));
+    } catch (error) {
+      console.error("Failed to save player data to localStorage", error);
+    }
   }, [players]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -101,8 +112,8 @@ const App: React.FC = () => {
       setVideoFile(file);
       setVideoUrl(URL.createObjectURL(file));
       setAppState(AppState.IDLE); // Reset if new file
+      setErrorMessage(null);
       setAnalysis(null);
-      setShowSaveDialog(false);
     }
   };
 
@@ -110,68 +121,77 @@ const App: React.FC = () => {
     if (!videoFile) return;
 
     setAppState(AppState.ANALYZING);
+    setErrorMessage(null);
+
     try {
       const frames = await extractFrames(videoFile, 8); // Extract 8 keyframes
       const result = await analyzeVideoFrames(frames);
       setAnalysis(result);
       setAppState(AppState.ANALYZED);
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
       setAppState(AppState.ERROR);
+      if (error.status === 429 || error.message?.includes('429')) {
+         setErrorMessage("API usage limit exceeded. Please try again in a moment.");
+      } else {
+         setErrorMessage("Analysis failed. Please ensure your API key is valid and try again.");
+      }
     }
   };
 
-  const handleSaveToPlayer = async (existingPlayerId?: string, customName?: string) => {
-      if (!analysis) return;
+  const createPlayer = () => {
+      if (!newPlayerName.trim()) return;
+      const newPlayer: Player = {
+          id: crypto.randomUUID(),
+          name: newPlayerName.trim(),
+          style: 'New Player',
+          overview: 'New player profile created.',
+          strengths: [],
+          weaknesses: [],
+          history: [],
+          lastUpdated: Date.now()
+      };
+      setPlayers(prev => [...prev, newPlayer]);
+      setActivePlayerId(newPlayer.id);
+      setIsCreatingPlayer(false);
+      setNewPlayerName('');
+  };
+
+  const handleSaveToActivePlayer = async () => {
+      if (!analysis || !activePlayerId) return;
       setIsSavingPlayer(true);
+      setErrorMessage(null);
 
       try {
-          let updatedPlayer: Player;
-          let existingPlayer = existingPlayerId ? players.find(p => p.id === existingPlayerId) || null : null;
-          
+          const existingPlayer = players.find(p => p.id === activePlayerId);
+          if (!existingPlayer) return;
+
           // Use AI to synthesize old profile + new analysis
           const synthesis = await synthesizePlayerProfile(existingPlayer, analysis);
 
-          if (existingPlayer) {
-              updatedPlayer = {
-                  ...existingPlayer,
-                  ...synthesis,
-                  history: [...existingPlayer.history, analysis],
-                  lastUpdated: Date.now()
-              };
-          } else {
-              updatedPlayer = {
-                  id: crypto.randomUUID(),
-                  name: customName || synthesis.name || analysis.suggestedName || "New Player",
-                  ...synthesis,
-                  history: [analysis],
-                  lastUpdated: Date.now()
-              };
-          }
+          const updatedPlayer = {
+              ...existingPlayer,
+              ...synthesis,
+              history: [...existingPlayer.history, analysis],
+              lastUpdated: Date.now()
+          };
 
           setPlayers(prev => {
               const others = prev.filter(p => p.id !== updatedPlayer.id);
               return [...others, updatedPlayer];
           });
           
-          setShowSaveDialog(false);
-          setViewMode(ViewMode.PLAYERS); // Go to players view to see result
-      } catch (e) {
+          // Switch to players view to show success
+          setViewMode(ViewMode.PLAYERS);
+      } catch (e: any) {
           console.error("Failed to save player", e);
-          alert("Failed to update player profile. Please try again.");
+          if (e.status === 429 || e.message?.includes('429')) {
+              alert("Usage limit exceeded while saving. Please wait a moment and try again.");
+          } else {
+              alert("Failed to update player profile. Please try again.");
+          }
       } finally {
           setIsSavingPlayer(false);
-      }
-  };
-
-  const handleSaveButtonClick = () => {
-      // Logic: If pre-selected session player exists, use it. Otherwise open dialog.
-      if (sessionPlayerId === 'NEW' && sessionNewPlayerName.trim()) {
-          handleSaveToPlayer(undefined, sessionNewPlayerName.trim());
-      } else if (sessionPlayerId && sessionPlayerId !== 'NEW') {
-          handleSaveToPlayer(sessionPlayerId);
-      } else {
-          setShowSaveDialog(true);
       }
   };
 
@@ -294,6 +314,88 @@ const App: React.FC = () => {
       );
   }
 
+  // --- PLAYER SELECTION SCREEN ---
+  // If no active player is selected and we are in Analysis mode, show the selection grid.
+  if (viewMode === ViewMode.ANALYSIS && !activePlayerId) {
+      return (
+          <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6">
+              <div className="w-full max-w-3xl animate-fade-in-up">
+                  <div className="text-center mb-10">
+                      <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-lime-400 to-green-600 rounded-2xl shadow-2xl shadow-lime-900/40 mb-6">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-slate-900" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                        </svg>
+                      </div>
+                      <h1 className="text-4xl font-bold text-white mb-2">Who is training today?</h1>
+                      <p className="text-slate-400 text-lg">Select a player to begin a video analysis session</p>
+                  </div>
+
+                  {isCreatingPlayer ? (
+                      <div className="bg-slate-900 border border-slate-800 p-8 rounded-2xl shadow-xl max-w-md mx-auto">
+                          <h2 className="text-xl font-bold text-white mb-4">New Athlete Profile</h2>
+                          <input
+                            type="text"
+                            placeholder="Player Name"
+                            value={newPlayerName}
+                            onChange={(e) => setNewPlayerName(e.target.value)}
+                            className="w-full bg-slate-800 border border-slate-700 text-white rounded-lg px-4 py-3 mb-4 focus:ring-2 focus:ring-lime-500 outline-none"
+                            autoFocus
+                            onKeyDown={(e) => e.key === 'Enter' && createPlayer()}
+                          />
+                          <div className="flex gap-3">
+                              <Button onClick={createPlayer} disabled={!newPlayerName.trim()} className="flex-1">Create & Start</Button>
+                              <Button variant="ghost" onClick={() => setIsCreatingPlayer(false)}>Cancel</Button>
+                          </div>
+                      </div>
+                  ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                          {/* New Player Button */}
+                          <button 
+                            onClick={() => setIsCreatingPlayer(true)}
+                            className="aspect-square bg-slate-900/50 border-2 border-dashed border-slate-700 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-slate-800 hover:border-lime-500/50 hover:text-lime-400 transition-all group"
+                          >
+                              <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center group-hover:bg-lime-500/20 transition-colors">
+                                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+                              </div>
+                              <span className="font-semibold text-slate-400 group-hover:text-lime-400">New Player</span>
+                          </button>
+
+                          {/* Existing Players */}
+                          {players.map(player => (
+                              <button
+                                key={player.id}
+                                onClick={() => setActivePlayerId(player.id)}
+                                className="aspect-square bg-slate-900 border border-slate-800 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-slate-800 hover:border-lime-500 hover:scale-105 hover:shadow-xl transition-all relative overflow-hidden group"
+                              >
+                                  <div className="absolute top-0 right-0 w-16 h-16 bg-gradient-to-br from-lime-500/20 to-transparent rounded-bl-full -mr-8 -mt-8 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                  <div className="w-16 h-16 rounded-full bg-slate-800 border-2 border-slate-700 flex items-center justify-center text-xl font-bold text-slate-300 group-hover:border-lime-500 group-hover:text-lime-400 transition-colors">
+                                      {player.name.substring(0, 2).toUpperCase()}
+                                  </div>
+                                  <div className="text-center px-2">
+                                      <span className="block font-bold text-white truncate w-full">{player.name}</span>
+                                      <span className="text-xs text-slate-500">{player.style}</span>
+                                  </div>
+                              </button>
+                          ))}
+                      </div>
+                  )}
+                  
+                  {players.length > 0 && (
+                      <div className="mt-12 text-center">
+                           <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="text-slate-500 hover:text-white text-sm font-medium">
+                               View All Rosters & History &rarr;
+                           </button>
+                      </div>
+                  )}
+              </div>
+          </div>
+      );
+  }
+
+  // --- MAIN APP (VIDEO ANALYSIS) ---
+  const activePlayer = players.find(p => p.id === activePlayerId);
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col md:flex-row overflow-hidden font-sans">
       
@@ -307,6 +409,24 @@ const App: React.FC = () => {
               </svg>
             </div>
             <span className="hidden lg:block text-xl font-bold tracking-tight text-white">SmashAI</span>
+        </div>
+
+        <div className="w-full mb-6 pb-6 border-b border-slate-800">
+            <div className="flex flex-col gap-2">
+                <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Current Session</span>
+                <div className="flex items-center gap-2 px-2 py-1.5 rounded bg-slate-800/50 border border-slate-700">
+                    <div className="w-6 h-6 rounded-full bg-lime-500 text-slate-900 flex items-center justify-center text-xs font-bold">
+                        {activePlayer?.name.substring(0, 2).toUpperCase()}
+                    </div>
+                    <span className="text-sm font-semibold truncate hidden lg:block">{activePlayer?.name}</span>
+                </div>
+                <button 
+                    onClick={() => { setActivePlayerId(null); setAnalysis(null); setVideoFile(null); setAppState(AppState.IDLE); }}
+                    className="text-xs text-lime-400 hover:text-white text-left px-2"
+                >
+                    Change Player
+                </button>
+            </div>
         </div>
 
         <nav className="flex flex-col gap-4 w-full">
@@ -323,53 +443,10 @@ const App: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col h-screen overflow-hidden relative">
-        
-        {/* Save Dialog Overlay */}
-        {showSaveDialog && analysis && (
-            <div className="absolute inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="bg-slate-900 border border-slate-700 p-6 rounded-2xl max-w-md w-full shadow-2xl">
-                    <h3 className="text-xl font-bold text-white mb-4">Save Analysis to Player</h3>
-                    <p className="text-slate-400 mb-6 text-sm">Update an existing player's stats or create a new profile based on this session.</p>
-                    
-                    <div className="space-y-3">
-                        <button 
-                            onClick={() => handleSaveToPlayer()}
-                            disabled={isSavingPlayer}
-                            className="w-full flex items-center justify-between p-4 bg-lime-500/10 border border-lime-500/30 hover:bg-lime-500/20 text-lime-400 rounded-xl transition-colors font-medium"
-                        >
-                            <span>Create New: "{analysis.suggestedName}"</span>
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-                        </button>
-                        
-                        {players.length > 0 && (
-                            <>
-                                <div className="text-xs text-slate-500 font-bold uppercase tracking-wider mt-4 mb-2">Or update existing</div>
-                                <div className="max-h-48 overflow-y-auto space-y-2">
-                                    {players.map(p => (
-                                        <button 
-                                            key={p.id}
-                                            onClick={() => handleSaveToPlayer(p.id)}
-                                            disabled={isSavingPlayer}
-                                            className="w-full flex items-center justify-between p-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition-colors text-sm"
-                                        >
-                                            <span>{p.name}</span>
-                                            <span className="text-xs text-slate-500">{p.style}</span>
-                                        </button>
-                                    ))}
-                                </div>
-                            </>
-                        )}
-                    </div>
-                    
-                    <div className="mt-6 flex justify-end">
-                        <Button variant="ghost" onClick={() => setShowSaveDialog(false)} disabled={isSavingPlayer}>Cancel</Button>
-                    </div>
-                </div>
-            </div>
-        )}
 
         <header className="md:hidden h-16 bg-slate-900 border-b border-slate-800 flex items-center px-4 justify-between shrink-0">
           <span className="text-xl font-bold text-white">SmashAI</span>
+          <button onClick={() => setActivePlayerId(null)} className="text-xs text-lime-400">Change Player</button>
         </header>
 
         {/* Content Grid */}
@@ -379,6 +456,18 @@ const App: React.FC = () => {
                 {/* Left Column: Video & Analysis */}
                 <div className="xl:col-span-2 flex flex-col gap-6">
                     
+                    {/* Header for Session */}
+                    <div className="flex items-center justify-between">
+                         <h2 className="text-2xl font-bold text-white flex items-center gap-3">
+                             <span className="text-lime-400">Training:</span> {activePlayer?.name}
+                         </h2>
+                         {analysis && (
+                             <div className="text-sm text-slate-400 bg-slate-900 px-3 py-1 rounded-full border border-slate-800">
+                                 AI Analysis Ready
+                             </div>
+                         )}
+                    </div>
+
                     {/* Video Player Card */}
                     <div className="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden shadow-2xl relative min-h-[400px] flex flex-col">
                          {!videoFile ? (
@@ -421,46 +510,6 @@ const App: React.FC = () => {
                              </div>
                            ) : (
                              <div className="flex-1 flex flex-col p-6 gap-6 justify-center">
-                                {/* Player Identification Dropdown */}
-                                <div className="w-full max-w-2xl mx-auto mb-2 animate-fade-in">
-                                    <label className="block text-sm font-medium text-slate-400 mb-2">
-                                        Who is training today? <span className="text-slate-600">(Optional)</span>
-                                    </label>
-                                    <div className="flex flex-col sm:flex-row gap-4">
-                                        <div className="relative flex-1">
-                                            <select
-                                                value={sessionPlayerId}
-                                                onChange={(e) => {
-                                                    setSessionPlayerId(e.target.value);
-                                                    if(e.target.value !== 'NEW') setSessionNewPlayerName('');
-                                                }}
-                                                className="w-full appearance-none bg-slate-800 border border-slate-700 text-white py-3 px-4 pr-8 rounded-xl focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent cursor-pointer"
-                                            >
-                                                <option value="">Select Existing Player...</option>
-                                                {players.map(p => (
-                                                    <option key={p.id} value={p.id}>{p.name}</option>
-                                                ))}
-                                                <option value="NEW" className="text-lime-400 font-bold">+ Add New Player</option>
-                                            </select>
-                                            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-400">
-                                                <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
-                                            </div>
-                                        </div>
-                                        
-                                        {sessionPlayerId === 'NEW' && (
-                                            <div className="flex-1 animate-fade-in-left">
-                                                <input
-                                                    type="text"
-                                                    value={sessionNewPlayerName}
-                                                    onChange={(e) => setSessionNewPlayerName(e.target.value)}
-                                                    placeholder="Enter player name..."
-                                                    className="w-full bg-slate-800 border border-slate-700 text-white py-3 px-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
-                                                />
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-
                                 <div className="flex flex-col lg:flex-row items-stretch gap-6 h-full">
                                     <div 
                                     onClick={() => fileInputRef.current?.click()}
@@ -514,6 +563,16 @@ const App: React.FC = () => {
                                        <p className="text-lime-400 font-semibold animate-pulse">Extracting Frames & Analyzing...</p>
                                    </div>
                                )}
+                               {appState === AppState.ERROR && (
+                                   <div className="absolute inset-0 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+                                       <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mb-4">
+                                           <svg className="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                       </div>
+                                       <h3 className="text-xl font-bold text-white mb-2">Analysis Failed</h3>
+                                       <p className="text-slate-400 mb-6 max-w-sm">{errorMessage || "Something went wrong"}</p>
+                                       <Button onClick={() => setAppState(AppState.IDLE)}>Try Again</Button>
+                                   </div>
+                               )}
                            </div>
                          )}
                          
@@ -528,8 +587,8 @@ const App: React.FC = () => {
                              </div>
                              <div className="flex gap-2">
                                  {analysis && appState === AppState.ANALYZED && (
-                                     <Button onClick={handleSaveButtonClick} className="text-xs">
-                                         {sessionPlayerId ? 'Save to Player' : 'Save to Player...'}
+                                     <Button onClick={handleSaveToActivePlayer} disabled={isSavingPlayer} className="text-xs">
+                                         {isSavingPlayer ? 'Saving...' : `Add to ${activePlayer?.name}'s History`}
                                      </Button>
                                  )}
                                  {videoFile && (

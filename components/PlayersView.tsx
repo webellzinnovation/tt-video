@@ -102,9 +102,13 @@ export const PlayersView: React.FC<PlayersViewProps> = ({ players, onBack, onUpd
                                 </button>
                             </div>
                         ) : (
-                            <div className="flex items-center gap-3 group">
+                            <div className="flex items-center gap-3">
                                 <h1 className="text-3xl font-bold text-white">{selectedPlayer.name}</h1>
-                                <button onClick={startEditing} className="opacity-0 group-hover:opacity-100 transition-opacity p-1 text-slate-500 hover:text-lime-400">
+                                <button 
+                                  onClick={startEditing} 
+                                  title="Rename Player"
+                                  className="p-2 text-slate-500 hover:text-lime-400 hover:bg-slate-800 rounded-full transition-colors"
+                                >
                                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
                                 </button>
                             </div>
