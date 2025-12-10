@@ -71,7 +71,7 @@ async function retryOperation<T>(operation: () => Promise<T>, retries = 3, initi
 export const analyzeVideoFrames = async (base64Frames: string[]): Promise<AnalysisData> => {
   return retryOperation(async () => {
     try {
-      const model = "gemini-3-pro-preview"; // REQUIRED: Video understanding
+      const model = "gemini-2.5-flash"; // Optimized for free tier and video analysis
       
       // Prepare the parts: A prompt followed by the image frames
       const parts: any[] = [
@@ -136,7 +136,7 @@ export const analyzeVideoFrames = async (base64Frames: string[]): Promise<Analys
 
 export const synthesizePlayerProfile = async (currentProfile: Player | null, newAnalysis: AnalysisData): Promise<Omit<Player, 'id' | 'history' | 'lastUpdated'>> => {
     return retryOperation(async () => {
-      const model = "gemini-3-pro-preview";
+      const model = "gemini-2.5-flash"; // Optimized for speed and cost
       
       const prompt = `
       You are updating a table tennis player's master coaching profile.
@@ -189,7 +189,7 @@ export const synthesizePlayerProfile = async (currentProfile: Player | null, new
 
 export const createChatSession = () => {
   return ai.chats.create({
-    model: 'gemini-3-pro-preview', // REQUIRED: Chat feature
+    model: 'gemini-2.5-flash', // Fast and responsive chat
     config: {
       systemInstruction: COACH_SYSTEM_INSTRUCTION,
     }

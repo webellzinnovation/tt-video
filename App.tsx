@@ -126,7 +126,8 @@ const App: React.FC = () => {
     setErrorMessage(null);
 
     try {
-      const frames = await extractFrames(videoFile, 8); // Extract 8 keyframes
+      // Increased frame count to 30 for better movement analysis with Gemini 2.5 Flash
+      const frames = await extractFrames(videoFile, 30);
       const result = await analyzeVideoFrames(frames);
       setAnalysis(result);
       setAppState(AppState.ANALYZED);
