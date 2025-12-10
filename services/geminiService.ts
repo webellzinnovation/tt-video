@@ -44,7 +44,13 @@ When analyzing videos or chatting, focus on:
 2. Footwork patterns and balance.
 3. Tactical choices (placement, speed vs spin).
 4. Mental game.
-Always provide actionable advice. Short, punchy sentences are preferred for chat.`;
+
+FORMATTING RULES:
+- Use clear Markdown formatting.
+- Use **bold** for key concepts or emphasis.
+- Use bullet points (*) or numbered lists (1.) for steps and advice.
+- ALWAYS ensure separate points are on new lines. Do not bundle multiple steps into one paragraph.
+- Keep paragraphs short and readable.`;
 
 // Helper for exponential backoff
 async function retryOperation<T>(operation: () => Promise<T>, retries = 3, initialDelay = 2000): Promise<T> {
