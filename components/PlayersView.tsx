@@ -12,6 +12,9 @@ export const PlayersView: React.FC<PlayersViewProps> = ({ players, onBack, onUpd
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(players.length > 0 ? players[0] : null);
   const [selectedAnalysis, setSelectedAnalysis] = useState<AnalysisData | null>(null);
   
+  // Mobile detail view state
+  const [isDetailViewActive, setIsDetailViewActive] = useState(false);
+  
   // Edit Name State
   const [isEditingName, setIsEditingName] = useState(false);
   const [editNameValue, setEditNameValue] = useState('');
@@ -28,6 +31,13 @@ export const PlayersView: React.FC<PlayersViewProps> = ({ players, onBack, onUpd
           </div>
       );
   }
+
+  const handlePlayerClick = (player: Player) => {
+      setSelectedPlayer(player);
+      setSelectedAnalysis(null);
+      setIsEditingName(false);
+      setIsDetailViewActive(true); // Switch to detail view on mobile
+  };
 
   const startEditing = () => {
       if (selectedPlayer) {
@@ -47,8 +57,8 @@ export const PlayersView: React.FC<PlayersViewProps> = ({ players, onBack, onUpd
 
   return (
     <div className="flex flex-col lg:flex-row h-full overflow-hidden bg-slate-950">
-      {/* Player List Sidebar */}
-      <div className="w-full lg:w-72 bg-slate-900 border-r border-slate-800 flex flex-col shrink-0">
+      {/* Player List Sidebar (Hidden on mobile if detail active) */}
+      <div className={`w-full lg:w-72 bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 ${isDetailViewActive ? 'hidden lg:flex' : 'flex h-full'}`}>
           <div className="p-4 border-b border-slate-800">
               <h2 className="text-lg font-bold text-white">Roster</h2>
           </div>
@@ -56,7 +66,7 @@ export const PlayersView: React.FC<PlayersViewProps> = ({ players, onBack, onUpd
               {players.map(player => (
                   <button
                       key={player.id}
-                      onClick={() => { setSelectedPlayer(player); setSelectedAnalysis(null); setIsEditingName(false); }}
+                      onClick={() => handlePlayerClick(player)}
                       className={`w-full text-left p-3 rounded-lg transition-all border ${selectedPlayer?.id === player.id ? 'bg-slate-800 border-lime-500/50 shadow-lg shadow-lime-900/10' : 'bg-transparent border-transparent hover:bg-slate-800/50 hover:border-slate-700'}`}
                   >
                       <div className="flex items-center gap-3">
@@ -73,11 +83,20 @@ export const PlayersView: React.FC<PlayersViewProps> = ({ players, onBack, onUpd
           </div>
       </div>
 
-      {/* Main Content */}
-      <div className="flex-1 overflow-y-auto p-4 lg:p-8">
+      {/* Main Content (Hidden on mobile if list active) */}
+      <div className={`flex-1 overflow-y-auto p-4 lg:p-8 ${!isDetailViewActive ? 'hidden lg:block' : 'block'}`}>
           {selectedPlayer && (
               <div className="max-w-5xl mx-auto space-y-8">
                   
+                  {/* Back Button for Mobile */}
+                  <button 
+                    onClick={() => setIsDetailViewActive(false)}
+                    className="lg:hidden flex items-center text-slate-400 hover:text-white mb-2"
+                  >
+                      <svg className="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+                      Back to Roster
+                  </button>
+
                   {/* Header */}
                   <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                       <div className="flex-1 w-full md:w-auto">

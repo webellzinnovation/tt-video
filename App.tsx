@@ -72,6 +72,7 @@ const App: React.FC = () => {
   const [analysis, setAnalysis] = useState<AnalysisData | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [targetPlayerDesc, setTargetPlayerDesc] = useState('');
+  const [activeMobileTab, setActiveMobileTab] = useState<'video' | 'chat'>('video');
   
   // Player State with robust persistence
   const [players, setPlayers] = useState<Player[]>(() => {
@@ -126,6 +127,7 @@ const App: React.FC = () => {
 
     setAppState(AppState.ANALYZING);
     setErrorMessage(null);
+    setActiveMobileTab('video'); // Ensure we see the analysis
 
     try {
       // Increased frame count to 30 for better movement analysis with Gemini 2.5 Flash
@@ -217,6 +219,7 @@ const App: React.FC = () => {
       });
       streamRef.current = stream;
       setIsCameraMode(true);
+      setActiveMobileTab('video');
     } catch (err) {
       console.error("Error accessing camera:", err);
       alert("Could not access camera. Please ensure permissions are granted.");
@@ -290,7 +293,8 @@ const App: React.FC = () => {
       return (
           <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col md:flex-row overflow-hidden font-sans">
                <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
-               <aside className="w-full md:w-20 lg:w-64 bg-slate-900 border-r border-slate-800 flex flex-col items-center lg:items-start p-4 shrink-0 z-20">
+               {/* Sidebar - Desktop Only */}
+               <aside className="hidden md:flex w-20 lg:w-64 bg-slate-900 border-r border-slate-800 flex-col items-center lg:items-start p-4 shrink-0 z-20 h-screen">
                     <div className="flex items-center gap-3 mb-8 cursor-pointer" onClick={() => setViewMode(ViewMode.ANALYSIS)}>
                         <div className="w-10 h-10 bg-gradient-to-br from-lime-400 to-green-600 rounded-lg flex items-center justify-center shadow-lg shadow-lime-900/20">
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-slate-900" viewBox="0 0 24 24" fill="currentColor">
@@ -315,13 +319,30 @@ const App: React.FC = () => {
                         <span className="hidden lg:block font-medium">Settings</span>
                     </button>
                </aside>
-               <main className="flex-1 flex flex-col h-screen overflow-hidden">
+
+               <main className="flex-1 flex flex-col h-screen overflow-hidden pb-16 md:pb-0">
                    <PlayersView 
                         players={players} 
                         onBack={() => setViewMode(ViewMode.ANALYSIS)} 
                         onUpdatePlayer={handleUpdatePlayer}
                    />
                </main>
+
+                {/* Mobile Bottom Nav */}
+                <div className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 flex justify-around items-center p-2 z-50">
+                    <button onClick={() => setViewMode(ViewMode.ANALYSIS)} className="flex flex-col items-center p-2 text-slate-500 hover:text-white">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                        <span className="text-[10px] mt-1">Analysis</span>
+                    </button>
+                    <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="flex flex-col items-center p-2 text-lime-400">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                        <span className="text-[10px] mt-1">Players</span>
+                    </button>
+                    <button onClick={() => setIsSettingsOpen(true)} className="flex flex-col items-center p-2 text-slate-500 hover:text-white">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                        <span className="text-[10px] mt-1">Settings</span>
+                    </button>
+                </div>
           </div>
       );
   }
@@ -330,12 +351,12 @@ const App: React.FC = () => {
   // If no active player is selected and we are in Analysis mode, show the selection grid.
   if (viewMode === ViewMode.ANALYSIS && !activePlayerId) {
       return (
-          <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6">
+          <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6 pb-20 md:pb-6">
               <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
               {/* Settings Button absolute positioned for this view */}
               <button 
                 onClick={() => setIsSettingsOpen(true)}
-                className="absolute top-6 right-6 p-2 text-slate-500 hover:text-white transition-colors"
+                className="absolute top-6 right-6 p-2 text-slate-500 hover:text-white transition-colors md:block hidden"
                 title="Settings"
               >
                   <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
@@ -349,8 +370,8 @@ const App: React.FC = () => {
                             <circle cx="12" cy="12" r="3"/>
                         </svg>
                       </div>
-                      <h1 className="text-4xl font-bold text-white mb-2">Who is training today?</h1>
-                      <p className="text-slate-400 text-lg">Select a player to begin a video analysis session</p>
+                      <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">Who is training today?</h1>
+                      <p className="text-slate-400 text-base md:text-lg">Select a player to begin a video analysis session</p>
                   </div>
 
                   {isCreatingPlayer ? (
@@ -404,13 +425,29 @@ const App: React.FC = () => {
                   )}
                   
                   {players.length > 0 && (
-                      <div className="mt-12 text-center">
+                      <div className="mt-12 text-center pb-8">
                            <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="text-slate-500 hover:text-white text-sm font-medium">
                                View All Rosters & History &rarr;
                            </button>
                       </div>
                   )}
               </div>
+              
+              {/* Mobile Bottom Nav */}
+                <div className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 flex justify-around items-center p-2 z-50">
+                    <button onClick={() => setViewMode(ViewMode.ANALYSIS)} className="flex flex-col items-center p-2 text-lime-400">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                        <span className="text-[10px] mt-1">Analysis</span>
+                    </button>
+                    <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="flex flex-col items-center p-2 text-slate-500 hover:text-white">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                        <span className="text-[10px] mt-1">Players</span>
+                    </button>
+                    <button onClick={() => setIsSettingsOpen(true)} className="flex flex-col items-center p-2 text-slate-500 hover:text-white">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                        <span className="text-[10px] mt-1">Settings</span>
+                    </button>
+                </div>
           </div>
       );
   }
@@ -421,8 +458,8 @@ const App: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col md:flex-row overflow-hidden font-sans">
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
-      {/* Sidebar Navigation */}
-      <aside className="w-full md:w-20 lg:w-64 bg-slate-900 border-r border-slate-800 flex flex-col items-center lg:items-start p-4 shrink-0 z-20">
+      {/* Sidebar Navigation - Desktop Only */}
+      <aside className="hidden md:flex w-20 lg:w-64 bg-slate-900 border-r border-slate-800 flex-col items-center lg:items-start p-4 shrink-0 z-20">
         <div className="flex items-center gap-3 mb-8 cursor-pointer" onClick={() => setViewMode(ViewMode.ANALYSIS)}>
             <div className="w-10 h-10 bg-gradient-to-br from-lime-400 to-green-600 rounded-lg flex items-center justify-center shadow-lg shadow-lime-900/20">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-slate-900" viewBox="0 0 24 24" fill="currentColor">
@@ -468,233 +505,271 @@ const App: React.FC = () => {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col h-screen overflow-hidden relative">
+      <main className="flex-1 flex flex-col h-screen overflow-hidden relative pb-16 md:pb-0">
 
+        {/* Mobile Header */}
         <header className="md:hidden h-16 bg-slate-900 border-b border-slate-800 flex items-center px-4 justify-between shrink-0">
           <span className="text-xl font-bold text-white">SmashAI</span>
-          <button onClick={() => setActivePlayerId(null)} className="text-xs text-lime-400">Change Player</button>
+          <div className="flex items-center gap-3">
+             <span className="text-xs text-lime-400 font-bold border border-lime-500/20 bg-lime-500/10 px-2 py-1 rounded">{activePlayer?.name}</span>
+             <button onClick={() => setActivePlayerId(null)} className="text-xs text-slate-400 hover:text-white">Change</button>
+          </div>
         </header>
 
         {/* Content Grid */}
         <div className="flex-1 overflow-y-auto p-4 lg:p-8">
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 h-full min-h-[600px]">
+            <div className="flex flex-col h-full">
                 
-                {/* Left Column: Video & Analysis */}
-                <div className="xl:col-span-2 flex flex-col gap-6">
-                    
-                    {/* Header for Session */}
-                    <div className="flex items-center justify-between">
-                         <h2 className="text-2xl font-bold text-white flex items-center gap-3">
-                             <span className="text-lime-400">Training:</span> {activePlayer?.name}
-                         </h2>
-                         {analysis && (
-                             <div className="text-sm text-slate-400 bg-slate-900 px-3 py-1 rounded-full border border-slate-800">
-                                 AI Analysis Ready
-                             </div>
-                         )}
-                    </div>
+                {/* Mobile Tabs for Analysis View */}
+                <div className="md:hidden flex gap-2 mb-4 bg-slate-900/50 p-1 rounded-lg shrink-0">
+                    <button 
+                        onClick={() => setActiveMobileTab('video')}
+                        className={`flex-1 py-2 text-sm font-bold rounded-md transition-colors ${activeMobileTab === 'video' ? 'bg-lime-500 text-slate-900' : 'text-slate-400 hover:text-white'}`}
+                    >
+                        Video & Stats
+                    </button>
+                    <button 
+                         onClick={() => setActiveMobileTab('chat')}
+                         className={`flex-1 py-2 text-sm font-bold rounded-md transition-colors ${activeMobileTab === 'chat' ? 'bg-lime-500 text-slate-900' : 'text-slate-400 hover:text-white'}`}
+                    >
+                        AI Coach Chat
+                    </button>
+                </div>
 
-                    {/* Video Player Card */}
-                    <div className="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden shadow-2xl relative min-h-[400px] flex flex-col">
-                         {!videoFile ? (
-                           isCameraMode ? (
-                             <div className="relative flex-1 bg-black">
-                               <video 
-                                 ref={liveVideoRef}
-                                 autoPlay 
-                                 muted 
-                                 playsInline 
-                                 className="w-full h-full object-contain" 
-                               />
-                               <div className="absolute top-4 right-4 z-10">
-                                  <Button variant="secondary" onClick={stopCamera} disabled={isRecording}>
-                                     Cancel
-                                  </Button>
-                               </div>
-                               <div className="absolute bottom-6 inset-x-0 flex justify-center items-center gap-4">
-                                  {!isRecording ? (
-                                    <button 
-                                      onClick={startRecording}
-                                      className="w-16 h-16 rounded-full border-4 border-white flex items-center justify-center hover:scale-105 transition-transform"
-                                    >
-                                       <div className="w-12 h-12 bg-red-600 rounded-full"></div>
-                                    </button>
-                                  ) : (
-                                    <button 
-                                      onClick={stopRecording}
-                                      className="w-16 h-16 rounded-full border-4 border-white flex items-center justify-center hover:scale-105 transition-transform"
-                                    >
-                                       <div className="w-8 h-8 bg-red-600 rounded-sm animate-pulse"></div>
-                                    </button>
-                                  )}
-                               </div>
-                               {isRecording && (
-                                   <div className="absolute top-4 left-4 bg-red-600/90 text-white px-3 py-1 rounded-full text-xs font-bold animate-pulse">
-                                       REC
-                                   </div>
-                               )}
-                             </div>
-                           ) : (
-                             <div className="flex-1 flex flex-col p-6 gap-6 justify-center">
-                                <div className="flex flex-col lg:flex-row items-stretch gap-6 h-full">
-                                    <div 
-                                    onClick={() => fileInputRef.current?.click()}
-                                    className="flex-1 border-2 border-dashed border-slate-700 rounded-xl bg-slate-800/30 hover:bg-slate-800/80 hover:border-lime-500/50 transition-all cursor-pointer flex flex-col items-center justify-center p-8 group"
-                                    >
-                                        <input 
-                                            type="file" 
-                                            accept="video/*" 
-                                            className="hidden" 
-                                            ref={fileInputRef}
-                                            onChange={handleFileSelect}
-                                        />
-                                        <div className="p-4 rounded-full bg-slate-800 group-hover:bg-lime-500/10 transition-colors mb-4">
-                                            <svg className="w-8 h-8 text-slate-400 group-hover:text-lime-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
-                                        </div>
-                                        <h3 className="text-lg font-semibold text-white">Upload File</h3>
-                                        <p className="text-sm text-slate-500 text-center mt-2">MP4, WebM, MOV</p>
-                                    </div>
-
-                                    <div 
-                                    onClick={startCamera}
-                                    className="flex-1 border-2 border-dashed border-slate-700 rounded-xl bg-slate-800/30 hover:bg-slate-800/80 hover:border-lime-500/50 transition-all cursor-pointer flex flex-col items-center justify-center p-8 group"
-                                    >
-                                        <div className="p-4 rounded-full bg-slate-800 group-hover:bg-lime-500/10 transition-colors mb-4">
-                                            <svg className="w-8 h-8 text-slate-400 group-hover:text-lime-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                                        </div>
-                                        <h3 className="text-lg font-semibold text-white">Record Video</h3>
-                                        <p className="text-sm text-slate-500 text-center mt-2">Use camera (480p)</p>
-                                    </div>
-                                </div>
-                             </div>
-                           )
-                         ) : (
-                           <div className="relative flex-1 bg-black">
-                               <video 
-                                 src={videoUrl || ''} 
-                                 className="w-full h-full object-contain" 
-                                 controls 
-                               />
-                               {appState === AppState.IDLE && (
-                                   <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center p-6 gap-4">
-                                        <div className="w-full max-w-xs">
-                                            <label className="text-xs text-slate-300 font-semibold uppercase tracking-wider mb-2 block text-center">
-                                                Which player to analyze?
-                                            </label>
-                                            <input 
-                                                type="text" 
-                                                value={targetPlayerDesc}
-                                                onChange={(e) => setTargetPlayerDesc(e.target.value)}
-                                                placeholder="e.g. Red shirt, Near side..."
-                                                className="w-full bg-slate-800/80 border border-slate-600 rounded-lg px-4 py-2 text-white text-center focus:ring-2 focus:ring-lime-500 placeholder-slate-500"
-                                                onClick={(e) => e.stopPropagation()}
-                                            />
-                                        </div>
-                                       <Button onClick={startAnalysis} className="text-lg px-8 py-3 shadow-xl shadow-lime-900/40">
-                                            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                            Analyze Rally
-                                       </Button>
-                                   </div>
-                               )}
-                               {appState === AppState.ANALYZING && (
-                                   <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center">
-                                       <div className="w-16 h-16 border-4 border-lime-500/30 border-t-lime-500 rounded-full animate-spin mb-4"></div>
-                                       <p className="text-lime-400 font-semibold animate-pulse">Extracting Frames & Analyzing...</p>
-                                   </div>
-                               )}
-                               {appState === AppState.ERROR && (
-                                   <div className="absolute inset-0 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-                                       <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mb-4">
-                                           <svg className="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                       </div>
-                                       <h3 className="text-xl font-bold text-white mb-2">Analysis Failed</h3>
-                                       <p className="text-slate-400 mb-6 max-w-sm">{errorMessage || "Something went wrong"}</p>
-                                       <Button onClick={() => setAppState(AppState.IDLE)}>Try Again</Button>
-                                   </div>
-                               )}
-                           </div>
-                         )}
-                         
-                         <div className="p-4 bg-slate-900 flex justify-between items-center border-t border-slate-800">
-                             <div>
-                                <h2 className="font-semibold text-white">
-                                    {videoFile ? videoFile.name : (isCameraMode ? 'Camera Active' : 'Select Source')}
-                                </h2>
-                                <p className="text-xs text-slate-500">
-                                    {videoFile ? `${(videoFile.size / 1024 / 1024).toFixed(2)} MB` : (isCameraMode ? 'Ready to record' : 'Upload or Record')}
-                                </p>
-                             </div>
-                             <div className="flex gap-2">
-                                 {analysis && appState === AppState.ANALYZED && (
-                                     <Button onClick={handleSaveToActivePlayer} disabled={isSavingPlayer} className="text-xs">
-                                         {isSavingPlayer ? 'Saving...' : `Add to ${activePlayer?.name}'s History`}
-                                     </Button>
-                                 )}
-                                 {videoFile && (
-                                     <button onClick={() => { setVideoFile(null); setAnalysis(null); setAppState(AppState.IDLE); setTargetPlayerDesc(''); }} className="text-xs text-red-400 hover:text-red-300 px-3">
-                                         Remove
-                                     </button>
-                                 )}
-                             </div>
-                         </div>
-                    </div>
-
-                    {/* Analysis Results */}
-                    {analysis && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in-up">
-                            <div className="bg-slate-800 p-6 rounded-xl border border-slate-700">
-                                <h3 className="text-lime-400 font-bold mb-3 flex items-center gap-2">
-                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                    Strengths
-                                </h3>
-                                <ul className="space-y-2">
-                                    {analysis.strengths.map((s, i) => (
-                                        <li key={i} className="flex items-start gap-2 text-sm text-slate-300">
-                                            <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-lime-500 shrink-0"></span>
-                                            {s}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-                            <div className="bg-slate-800 p-6 rounded-xl border border-slate-700">
-                                <h3 className="text-orange-400 font-bold mb-3 flex items-center gap-2">
-                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
-                                    Areas for Improvement
-                                </h3>
-                                <ul className="space-y-2">
-                                    {analysis.weaknesses.map((w, i) => (
-                                        <li key={i} className="flex items-start gap-2 text-sm text-slate-300">
-                                            <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0"></span>
-                                            {w}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-                            <div className="md:col-span-2 bg-gradient-to-r from-slate-800 to-slate-900 p-6 rounded-xl border border-slate-700 relative overflow-hidden">
-                                <div className="absolute top-0 right-0 w-32 h-32 bg-lime-500/5 rounded-full blur-3xl -mr-16 -mt-16"></div>
-                                <h3 className="text-white font-bold mb-3 text-lg">Coach's Summary</h3>
-                                <p className="text-slate-300 leading-relaxed mb-4">{analysis.summary}</p>
-                                <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-700/50 flex justify-between items-center">
-                                    <div>
-                                        <p className="text-xs text-slate-500 uppercase tracking-wider font-bold mb-1">Key Style</p>
-                                        <p className="text-lime-400 font-medium">{analysis.playerStyle}</p>
-                                    </div>
-                                    <div className="text-right">
-                                        <p className="text-xs text-slate-500 uppercase tracking-wider font-bold mb-1">Coach's Nickname</p>
-                                        <p className="text-white font-medium italic">"{analysis.suggestedName}"</p>
-                                    </div>
-                                </div>
-                            </div>
+                <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 h-full min-h-[500px]">
+                    {/* Left Column: Video & Analysis */}
+                    <div className={`xl:col-span-2 flex flex-col gap-6 ${activeMobileTab === 'chat' ? 'hidden md:flex' : 'flex'}`}>
+                        
+                        {/* Header for Session (Desktop Only) */}
+                        <div className="hidden md:flex items-center justify-between">
+                             <h2 className="text-2xl font-bold text-white flex items-center gap-3">
+                                 <span className="text-lime-400">Training:</span> {activePlayer?.name}
+                             </h2>
+                             {analysis && (
+                                 <div className="text-sm text-slate-400 bg-slate-900 px-3 py-1 rounded-full border border-slate-800">
+                                     AI Analysis Ready
+                                 </div>
+                             )}
                         </div>
-                    )}
-                </div>
 
-                {/* Right Column: Chat */}
-                <div className="xl:col-span-1 h-full min-h-[500px]">
-                    <ChatCoach analysisContext={analysis} />
-                </div>
+                        {/* Video Player Card */}
+                        <div className="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden shadow-2xl relative min-h-[300px] md:min-h-[400px] flex flex-col shrink-0">
+                             {!videoFile ? (
+                               isCameraMode ? (
+                                 <div className="relative flex-1 bg-black">
+                                   <video 
+                                     ref={liveVideoRef}
+                                     autoPlay 
+                                     muted 
+                                     playsInline 
+                                     className="w-full h-full object-contain" 
+                                   />
+                                   <div className="absolute top-4 right-4 z-10">
+                                      <Button variant="secondary" onClick={stopCamera} disabled={isRecording}>
+                                         Cancel
+                                      </Button>
+                                   </div>
+                                   <div className="absolute bottom-6 inset-x-0 flex justify-center items-center gap-4">
+                                      {!isRecording ? (
+                                        <button 
+                                          onClick={startRecording}
+                                          className="w-16 h-16 rounded-full border-4 border-white flex items-center justify-center hover:scale-105 transition-transform"
+                                        >
+                                           <div className="w-12 h-12 bg-red-600 rounded-full"></div>
+                                        </button>
+                                      ) : (
+                                        <button 
+                                          onClick={stopRecording}
+                                          className="w-16 h-16 rounded-full border-4 border-white flex items-center justify-center hover:scale-105 transition-transform"
+                                        >
+                                           <div className="w-8 h-8 bg-red-600 rounded-sm animate-pulse"></div>
+                                        </button>
+                                      )}
+                                   </div>
+                                   {isRecording && (
+                                       <div className="absolute top-4 left-4 bg-red-600/90 text-white px-3 py-1 rounded-full text-xs font-bold animate-pulse">
+                                           REC
+                                       </div>
+                                   )}
+                                 </div>
+                               ) : (
+                                 <div className="flex-1 flex flex-col p-6 gap-6 justify-center">
+                                    <div className="flex flex-col lg:flex-row items-stretch gap-6 h-full">
+                                        <div 
+                                        onClick={() => fileInputRef.current?.click()}
+                                        className="flex-1 border-2 border-dashed border-slate-700 rounded-xl bg-slate-800/30 hover:bg-slate-800/80 hover:border-lime-500/50 transition-all cursor-pointer flex flex-col items-center justify-center p-6 md:p-8 group"
+                                        >
+                                            <input 
+                                                type="file" 
+                                                accept="video/*" 
+                                                className="hidden" 
+                                                ref={fileInputRef}
+                                                onChange={handleFileSelect}
+                                            />
+                                            <div className="p-4 rounded-full bg-slate-800 group-hover:bg-lime-500/10 transition-colors mb-4">
+                                                <svg className="w-8 h-8 text-slate-400 group-hover:text-lime-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
+                                            </div>
+                                            <h3 className="text-lg font-semibold text-white">Upload File</h3>
+                                            <p className="text-sm text-slate-500 text-center mt-2">MP4, WebM, MOV</p>
+                                        </div>
 
+                                        <div 
+                                        onClick={startCamera}
+                                        className="flex-1 border-2 border-dashed border-slate-700 rounded-xl bg-slate-800/30 hover:bg-slate-800/80 hover:border-lime-500/50 transition-all cursor-pointer flex flex-col items-center justify-center p-6 md:p-8 group"
+                                        >
+                                            <div className="p-4 rounded-full bg-slate-800 group-hover:bg-lime-500/10 transition-colors mb-4">
+                                                <svg className="w-8 h-8 text-slate-400 group-hover:text-lime-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                                            </div>
+                                            <h3 className="text-lg font-semibold text-white">Record Video</h3>
+                                            <p className="text-sm text-slate-500 text-center mt-2">Use camera (480p)</p>
+                                        </div>
+                                    </div>
+                                 </div>
+                               )
+                             ) : (
+                               <div className="relative flex-1 bg-black">
+                                   <video 
+                                     src={videoUrl || ''} 
+                                     className="w-full h-full object-contain" 
+                                     controls 
+                                   />
+                                   {appState === AppState.IDLE && (
+                                       <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center p-6 gap-4">
+                                            <div className="w-full max-w-xs">
+                                                <label className="text-xs text-slate-300 font-semibold uppercase tracking-wider mb-2 block text-center">
+                                                    Which player to analyze?
+                                                </label>
+                                                <input 
+                                                    type="text" 
+                                                    value={targetPlayerDesc}
+                                                    onChange={(e) => setTargetPlayerDesc(e.target.value)}
+                                                    placeholder="e.g. Red shirt, Near side..."
+                                                    className="w-full bg-slate-800/80 border border-slate-600 rounded-lg px-4 py-2 text-white text-center focus:ring-2 focus:ring-lime-500 placeholder-slate-500"
+                                                    onClick={(e) => e.stopPropagation()}
+                                                />
+                                            </div>
+                                           <Button onClick={startAnalysis} className="text-lg px-8 py-3 shadow-xl shadow-lime-900/40">
+                                                <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                                Analyze Rally
+                                           </Button>
+                                       </div>
+                                   )}
+                                   {appState === AppState.ANALYZING && (
+                                       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center">
+                                           <div className="w-16 h-16 border-4 border-lime-500/30 border-t-lime-500 rounded-full animate-spin mb-4"></div>
+                                           <p className="text-lime-400 font-semibold animate-pulse">Extracting Frames & Analyzing...</p>
+                                       </div>
+                                   )}
+                                   {appState === AppState.ERROR && (
+                                       <div className="absolute inset-0 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+                                           <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mb-4">
+                                               <svg className="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                           </div>
+                                           <h3 className="text-xl font-bold text-white mb-2">Analysis Failed</h3>
+                                           <p className="text-slate-400 mb-6 max-w-sm">{errorMessage || "Something went wrong"}</p>
+                                           <Button onClick={() => setAppState(AppState.IDLE)}>Try Again</Button>
+                                       </div>
+                                   )}
+                               </div>
+                             )}
+                             
+                             <div className="p-4 bg-slate-900 flex justify-between items-center border-t border-slate-800">
+                                 <div className="overflow-hidden">
+                                    <h2 className="font-semibold text-white truncate">
+                                        {videoFile ? videoFile.name : (isCameraMode ? 'Camera Active' : 'Select Source')}
+                                    </h2>
+                                    <p className="text-xs text-slate-500">
+                                        {videoFile ? `${(videoFile.size / 1024 / 1024).toFixed(2)} MB` : (isCameraMode ? 'Ready to record' : 'Upload or Record')}
+                                    </p>
+                                 </div>
+                                 <div className="flex gap-2 shrink-0">
+                                     {analysis && appState === AppState.ANALYZED && (
+                                         <Button onClick={handleSaveToActivePlayer} disabled={isSavingPlayer} className="text-xs">
+                                             {isSavingPlayer ? 'Saving...' : `Save Stats`}
+                                         </Button>
+                                     )}
+                                     {videoFile && (
+                                         <button onClick={() => { setVideoFile(null); setAnalysis(null); setAppState(AppState.IDLE); setTargetPlayerDesc(''); }} className="text-xs text-red-400 hover:text-red-300 px-3">
+                                             Remove
+                                         </button>
+                                     )}
+                                 </div>
+                             </div>
+                        </div>
+
+                        {/* Analysis Results */}
+                        {analysis && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in-up">
+                                <div className="bg-slate-800 p-6 rounded-xl border border-slate-700">
+                                    <h3 className="text-lime-400 font-bold mb-3 flex items-center gap-2">
+                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                        Strengths
+                                    </h3>
+                                    <ul className="space-y-2">
+                                        {analysis.strengths.map((s, i) => (
+                                            <li key={i} className="flex items-start gap-2 text-sm text-slate-300">
+                                                <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-lime-500 shrink-0"></span>
+                                                {s}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                                <div className="bg-slate-800 p-6 rounded-xl border border-slate-700">
+                                    <h3 className="text-orange-400 font-bold mb-3 flex items-center gap-2">
+                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                                        Areas for Improvement
+                                    </h3>
+                                    <ul className="space-y-2">
+                                        {analysis.weaknesses.map((w, i) => (
+                                            <li key={i} className="flex items-start gap-2 text-sm text-slate-300">
+                                                <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0"></span>
+                                                {w}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                                <div className="md:col-span-2 bg-gradient-to-r from-slate-800 to-slate-900 p-6 rounded-xl border border-slate-700 relative overflow-hidden">
+                                    <div className="absolute top-0 right-0 w-32 h-32 bg-lime-500/5 rounded-full blur-3xl -mr-16 -mt-16"></div>
+                                    <h3 className="text-white font-bold mb-3 text-lg">Coach's Summary</h3>
+                                    <p className="text-slate-300 leading-relaxed mb-4">{analysis.summary}</p>
+                                    <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-700/50 flex justify-between items-center">
+                                        <div>
+                                            <p className="text-xs text-slate-500 uppercase tracking-wider font-bold mb-1">Key Style</p>
+                                            <p className="text-lime-400 font-medium">{analysis.playerStyle}</p>
+                                        </div>
+                                        <div className="text-right">
+                                            <p className="text-xs text-slate-500 uppercase tracking-wider font-bold mb-1">Coach's Nickname</p>
+                                            <p className="text-white font-medium italic">"{analysis.suggestedName}"</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Right Column: Chat */}
+                    <div className={`xl:col-span-1 h-full min-h-[500px] ${activeMobileTab === 'video' ? 'hidden md:block' : 'block'}`}>
+                        <ChatCoach analysisContext={analysis} />
+                    </div>
+
+                </div>
             </div>
+        </div>
+
+        {/* Mobile Bottom Nav */}
+        <div className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 flex justify-around items-center p-2 z-50">
+            <button onClick={() => setViewMode(ViewMode.ANALYSIS)} className={`flex flex-col items-center p-2 ${viewMode === ViewMode.ANALYSIS ? 'text-lime-400' : 'text-slate-500'}`}>
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                <span className="text-[10px] mt-1">Analysis</span>
+            </button>
+            <button onClick={() => setViewMode(ViewMode.PLAYERS)} className={`flex flex-col items-center p-2 ${viewMode === ViewMode.PLAYERS ? 'text-lime-400' : 'text-slate-500'}`}>
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                <span className="text-[10px] mt-1">Players</span>
+            </button>
+            <button onClick={() => setIsSettingsOpen(true)} className="flex flex-col items-center p-2 text-slate-500 hover:text-white">
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                <span className="text-[10px] mt-1">Settings</span>
+            </button>
         </div>
       </main>
     </div>
