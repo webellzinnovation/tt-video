@@ -71,6 +71,7 @@ const App: React.FC = () => {
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisData | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [targetPlayerDesc, setTargetPlayerDesc] = useState('');
   
   // Player State with robust persistence
   const [players, setPlayers] = useState<Player[]>(() => {
@@ -116,6 +117,7 @@ const App: React.FC = () => {
       setAppState(AppState.IDLE); // Reset if new file
       setErrorMessage(null);
       setAnalysis(null);
+      setTargetPlayerDesc(''); // Reset description
     }
   };
 
@@ -128,7 +130,7 @@ const App: React.FC = () => {
     try {
       // Increased frame count to 30 for better movement analysis with Gemini 2.5 Flash
       const frames = await extractFrames(videoFile, 30);
-      const result = await analyzeVideoFrames(frames);
+      const result = await analyzeVideoFrames(frames, targetPlayerDesc);
       setAnalysis(result);
       setAppState(AppState.ANALYZED);
     } catch (error: any) {
@@ -260,6 +262,7 @@ const App: React.FC = () => {
       setVideoUrl(URL.createObjectURL(file));
       setAppState(AppState.IDLE);
       setAnalysis(null);
+      setTargetPlayerDesc(''); // Reset description
       stopCamera(); 
     };
 
@@ -573,7 +576,20 @@ const App: React.FC = () => {
                                  controls 
                                />
                                {appState === AppState.IDLE && (
-                                   <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                                   <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center p-6 gap-4">
+                                        <div className="w-full max-w-xs">
+                                            <label className="text-xs text-slate-300 font-semibold uppercase tracking-wider mb-2 block text-center">
+                                                Which player to analyze?
+                                            </label>
+                                            <input 
+                                                type="text" 
+                                                value={targetPlayerDesc}
+                                                onChange={(e) => setTargetPlayerDesc(e.target.value)}
+                                                placeholder="e.g. Red shirt, Near side..."
+                                                className="w-full bg-slate-800/80 border border-slate-600 rounded-lg px-4 py-2 text-white text-center focus:ring-2 focus:ring-lime-500 placeholder-slate-500"
+                                                onClick={(e) => e.stopPropagation()}
+                                            />
+                                        </div>
                                        <Button onClick={startAnalysis} className="text-lg px-8 py-3 shadow-xl shadow-lime-900/40">
                                             <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                                             Analyze Rally
@@ -615,7 +631,7 @@ const App: React.FC = () => {
                                      </Button>
                                  )}
                                  {videoFile && (
-                                     <button onClick={() => { setVideoFile(null); setAnalysis(null); setAppState(AppState.IDLE); }} className="text-xs text-red-400 hover:text-red-300 px-3">
+                                     <button onClick={() => { setVideoFile(null); setAnalysis(null); setAppState(AppState.IDLE); setTargetPlayerDesc(''); }} className="text-xs text-red-400 hover:text-red-300 px-3">
                                          Remove
                                      </button>
                                  )}

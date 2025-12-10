@@ -68,19 +68,19 @@ async function retryOperation<T>(operation: () => Promise<T>, retries = 3, initi
   throw lastError;
 }
 
-export const analyzeVideoFrames = async (base64Frames: string[]): Promise<AnalysisData> => {
+export const analyzeVideoFrames = async (base64Frames: string[], playerDescription?: string): Promise<AnalysisData> => {
   return retryOperation(async () => {
     try {
       const model = "gemini-2.5-flash"; // Optimized for free tier and video analysis
       
+      const promptText = `Analyze this table tennis sequence. Break down the technique of the focus player.
+      ${playerDescription ? `IMPORTANT: Focus strictly on the player matching this description: "${playerDescription}".` : 'Identify the primary player (closest or most visible).'}
+      Suggest a nickname for the player based on their visual appearance or style (e.g. "Red Shirt Looper" or "Forehand Dominator").
+      Return the response in JSON format.`;
+
       // Prepare the parts: A prompt followed by the image frames
       const parts: any[] = [
-        {
-          text: `Analyze this table tennis sequence. Break down the technique of the primary player.
-          Identify the primary player (closest or most visible).
-          Suggest a nickname for the player based on their visual appearance or style (e.g. "Red Shirt Looper" or "Forehand Dominator").
-          Return the response in JSON format.`
-        }
+        { text: promptText }
       ];
 
       // Add images
