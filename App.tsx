@@ -5,6 +5,7 @@ import { ChatCoach } from './components/ChatCoach';
 import { Button } from './components/Button';
 import { PlayersView } from './components/PlayersView';
 import { SettingsModal } from './components/SettingsModal';
+import { MarkdownRenderer } from './components/MarkdownRenderer';
 
 // Helper to extract frames from a video file
 const extractFrames = async (videoFile: File, numFrames: number = 10): Promise<string[]> => {
@@ -315,7 +316,7 @@ const App: React.FC = () => {
                         </button>
                     </nav>
                     <button onClick={() => setIsSettingsOpen(true)} className="flex items-center gap-3 p-3 rounded-lg text-slate-500 hover:bg-slate-800 hover:text-white transition-colors w-full mt-auto">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                         <span className="hidden lg:block font-medium">Settings</span>
                     </button>
                </aside>
@@ -339,7 +340,7 @@ const App: React.FC = () => {
                         <span className="text-[10px] mt-1">Players</span>
                     </button>
                     <button onClick={() => setIsSettingsOpen(true)} className="flex flex-col items-center p-2 text-slate-500 hover:text-white">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                         <span className="text-[10px] mt-1">Settings</span>
                     </button>
                 </div>
@@ -351,9 +352,14 @@ const App: React.FC = () => {
   // If no active player is selected and we are in Analysis mode, show the selection grid.
   if (viewMode === ViewMode.ANALYSIS && !activePlayerId) {
       return (
-          <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6 pb-20 md:pb-6">
+          <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6 pb-20 md:pb-6 relative overflow-hidden font-sans">
               <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
-              {/* Settings Button absolute positioned for this view */}
+              
+              {/* Background Ambient Effects */}
+              <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-lime-500/5 rounded-full blur-3xl pointer-events-none"></div>
+              <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-500/5 rounded-full blur-3xl pointer-events-none"></div>
+
+              {/* Desktop Settings Button */}
               <button 
                 onClick={() => setIsSettingsOpen(true)}
                 className="absolute top-6 right-6 p-2 text-slate-500 hover:text-white transition-colors md:block hidden"
@@ -362,16 +368,16 @@ const App: React.FC = () => {
                   <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
               </button>
 
-              <div className="w-full max-w-3xl animate-fade-in-up">
-                  <div className="text-center mb-10">
-                      <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-lime-400 to-green-600 rounded-2xl shadow-2xl shadow-lime-900/40 mb-6">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-slate-900" viewBox="0 0 24 24" fill="currentColor">
+              <div className="w-full max-w-5xl z-10 animate-fade-in-up">
+                  <div className="text-center mb-12">
+                      <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-lime-400 to-green-600 rounded-2xl shadow-2xl shadow-lime-900/40 mb-6 transform rotate-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 text-slate-900" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>
                             <circle cx="12" cy="12" r="3"/>
                         </svg>
                       </div>
-                      <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">Who is training today?</h1>
-                      <p className="text-slate-400 text-base md:text-lg">Select a player to begin a video analysis session</p>
+                      <h1 className="text-4xl md:text-5xl font-bold text-white mb-3 tracking-tight">Who is training today?</h1>
+                      <p className="text-slate-400 text-lg">Select a player profile to begin analysis</p>
                   </div>
 
                   {isCreatingPlayer ? (
@@ -382,23 +388,23 @@ const App: React.FC = () => {
                             placeholder="Player Name"
                             value={newPlayerName}
                             onChange={(e) => setNewPlayerName(e.target.value)}
-                            className="w-full bg-slate-800 border border-slate-700 text-white rounded-lg px-4 py-3 mb-4 focus:ring-2 focus:ring-lime-500 outline-none"
+                            className="w-full bg-slate-800 border border-slate-700 text-white rounded-lg px-4 py-3 mb-6 focus:ring-2 focus:ring-lime-500 outline-none"
                             autoFocus
                             onKeyDown={(e) => e.key === 'Enter' && createPlayer()}
                           />
                           <div className="flex gap-3">
                               <Button onClick={createPlayer} disabled={!newPlayerName.trim()} className="flex-1">Create & Start</Button>
-                              <Button variant="ghost" onClick={() => setIsCreatingPlayer(false)}>Cancel</Button>
+                              <Button variant="ghost" onClick={() => setIsCreatingPlayer(false)} className="flex-1">Cancel</Button>
                           </div>
                       </div>
                   ) : (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 px-4">
                           {/* New Player Button */}
                           <button 
                             onClick={() => setIsCreatingPlayer(true)}
                             className="aspect-square bg-slate-900/50 border-2 border-dashed border-slate-700 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-slate-800 hover:border-lime-500/50 hover:text-lime-400 transition-all group"
                           >
-                              <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center group-hover:bg-lime-500/20 transition-colors">
+                              <div className="w-14 h-14 rounded-full bg-slate-800 flex items-center justify-center group-hover:bg-lime-500/20 transition-colors">
                                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
                               </div>
                               <span className="font-semibold text-slate-400 group-hover:text-lime-400">New Player</span>
@@ -409,15 +415,14 @@ const App: React.FC = () => {
                               <button
                                 key={player.id}
                                 onClick={() => setActivePlayerId(player.id)}
-                                className="aspect-square bg-slate-900 border border-slate-800 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-slate-800 hover:border-lime-500 hover:scale-105 hover:shadow-xl transition-all relative overflow-hidden group"
+                                className="aspect-square bg-slate-900 border border-slate-800 rounded-2xl flex flex-col items-center justify-center gap-2 hover:bg-slate-800 hover:border-lime-500 hover:scale-105 hover:shadow-xl transition-all relative overflow-hidden group p-4"
                               >
-                                  <div className="absolute top-0 right-0 w-16 h-16 bg-gradient-to-br from-lime-500/20 to-transparent rounded-bl-full -mr-8 -mt-8 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                                  <div className="w-16 h-16 rounded-full bg-slate-800 border-2 border-slate-700 flex items-center justify-center text-xl font-bold text-slate-300 group-hover:border-lime-500 group-hover:text-lime-400 transition-colors">
+                                  <div className="w-16 h-16 rounded-full bg-slate-800 border-2 border-slate-700 flex items-center justify-center text-xl font-bold text-slate-300 group-hover:border-lime-500 group-hover:text-lime-400 transition-colors mb-2">
                                       {player.name.substring(0, 2).toUpperCase()}
                                   </div>
-                                  <div className="text-center px-2">
-                                      <span className="block font-bold text-white truncate w-full">{player.name}</span>
-                                      <span className="text-xs text-slate-500">{player.style}</span>
+                                  <div className="text-center w-full">
+                                      <span className="block font-bold text-white truncate text-sm">{player.name}</span>
+                                      <span className="block text-[10px] text-slate-500 truncate mt-1">{player.style}</span>
                                   </div>
                               </button>
                           ))}
@@ -425,29 +430,30 @@ const App: React.FC = () => {
                   )}
                   
                   {players.length > 0 && (
-                      <div className="mt-12 text-center pb-8">
-                           <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="text-slate-500 hover:text-white text-sm font-medium">
-                               View All Rosters & History &rarr;
+                      <div className="mt-12 text-center">
+                           <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="text-slate-500 hover:text-white text-sm font-medium flex items-center justify-center gap-2 mx-auto">
+                               View All Rosters & History 
+                               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
                            </button>
                       </div>
                   )}
               </div>
               
               {/* Mobile Bottom Nav */}
-                <div className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 flex justify-around items-center p-2 z-50">
-                    <button onClick={() => setViewMode(ViewMode.ANALYSIS)} className="flex flex-col items-center p-2 text-lime-400">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                        <span className="text-[10px] mt-1">Analysis</span>
-                    </button>
-                    <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="flex flex-col items-center p-2 text-slate-500 hover:text-white">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                        <span className="text-[10px] mt-1">Players</span>
-                    </button>
-                    <button onClick={() => setIsSettingsOpen(true)} className="flex flex-col items-center p-2 text-slate-500 hover:text-white">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                        <span className="text-[10px] mt-1">Settings</span>
-                    </button>
-                </div>
+              <div className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 flex justify-around items-center p-2 z-50">
+                  <button onClick={() => setViewMode(ViewMode.ANALYSIS)} className="flex flex-col items-center p-2 text-lime-400">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                      <span className="text-[10px] mt-1">Analysis</span>
+                  </button>
+                  <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="flex flex-col items-center p-2 text-slate-500 hover:text-white">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                      <span className="text-[10px] mt-1">Players</span>
+                  </button>
+                  <button onClick={() => setIsSettingsOpen(true)} className="flex flex-col items-center p-2 text-slate-500 hover:text-white">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                      <span className="text-[10px] mt-1">Settings</span>
+                  </button>
+              </div>
           </div>
       );
   }
@@ -700,6 +706,16 @@ const App: React.FC = () => {
                         {/* Analysis Results */}
                         {analysis && (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in-up">
+                                {analysis.technicalBreakdown && (
+                                    <div className="md:col-span-2 bg-slate-800 p-6 rounded-xl border border-slate-700">
+                                        <h3 className="text-blue-400 font-bold mb-3 flex items-center gap-2">
+                                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
+                                            Deep Technical Breakdown
+                                        </h3>
+                                        {/* Use MarkdownRenderer for clean formatting */}
+                                        <MarkdownRenderer text={analysis.technicalBreakdown} />
+                                    </div>
+                                )}
                                 <div className="bg-slate-800 p-6 rounded-xl border border-slate-700">
                                     <h3 className="text-lime-400 font-bold mb-3 flex items-center gap-2">
                                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
@@ -709,7 +725,7 @@ const App: React.FC = () => {
                                         {analysis.strengths.map((s, i) => (
                                             <li key={i} className="flex items-start gap-2 text-sm text-slate-300">
                                                 <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-lime-500 shrink-0"></span>
-                                                {s}
+                                                <MarkdownRenderer text={s} className="inline" />
                                             </li>
                                         ))}
                                     </ul>
@@ -723,7 +739,7 @@ const App: React.FC = () => {
                                         {analysis.weaknesses.map((w, i) => (
                                             <li key={i} className="flex items-start gap-2 text-sm text-slate-300">
                                                 <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0"></span>
-                                                {w}
+                                                <MarkdownRenderer text={w} className="inline" />
                                             </li>
                                         ))}
                                     </ul>
@@ -731,8 +747,8 @@ const App: React.FC = () => {
                                 <div className="md:col-span-2 bg-gradient-to-r from-slate-800 to-slate-900 p-6 rounded-xl border border-slate-700 relative overflow-hidden">
                                     <div className="absolute top-0 right-0 w-32 h-32 bg-lime-500/5 rounded-full blur-3xl -mr-16 -mt-16"></div>
                                     <h3 className="text-white font-bold mb-3 text-lg">Coach's Summary</h3>
-                                    <p className="text-slate-300 leading-relaxed mb-4">{analysis.summary}</p>
-                                    <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-700/50 flex justify-between items-center">
+                                    <MarkdownRenderer text={analysis.summary} />
+                                    <div className="mt-4 bg-slate-900/50 p-4 rounded-lg border border-slate-700/50 flex justify-between items-center">
                                         <div>
                                             <p className="text-xs text-slate-500 uppercase tracking-wider font-bold mb-1">Key Style</p>
                                             <p className="text-lime-400 font-medium">{analysis.playerStyle}</p>
@@ -767,7 +783,7 @@ const App: React.FC = () => {
                 <span className="text-[10px] mt-1">Players</span>
             </button>
             <button onClick={() => setIsSettingsOpen(true)} className="flex flex-col items-center p-2 text-slate-500 hover:text-white">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                 <span className="text-[10px] mt-1">Settings</span>
             </button>
         </div>

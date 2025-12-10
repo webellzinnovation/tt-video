@@ -215,6 +215,13 @@ export const PlayersView: React.FC<PlayersViewProps> = ({ players, onBack, onUpd
                                       <div className="px-4 pb-4 pt-0 border-t border-slate-800/50 bg-slate-900/50">
                                           <div className="mt-4 space-y-4">
                                               <p className="text-sm text-slate-300 italic">"{analysis.summary}"</p>
+                                               {/* Deeper Tech Breakdown in History */}
+                                               {analysis.technicalBreakdown && (
+                                                   <div className="text-sm text-slate-300 border-l-2 border-blue-500 pl-3 py-1">
+                                                       <p className="font-bold text-blue-400 text-xs uppercase mb-1">Tech Breakdown</p>
+                                                       {analysis.technicalBreakdown}
+                                                   </div>
+                                               )}
                                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                                   <div>
                                                       <h4 className="text-xs font-bold text-lime-500 uppercase mb-2">Session Tips</h4>

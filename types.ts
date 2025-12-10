@@ -9,6 +9,7 @@ export interface AnalysisData {
   id: string;
   timestamp: number;
   summary: string;
+  technicalBreakdown?: string; // Detailed biomechanical analysis
   strengths: string[];
   weaknesses: string[];
   coachingTips: string[];

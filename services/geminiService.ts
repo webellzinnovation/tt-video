@@ -36,21 +36,18 @@ export const getStoredApiKey = () => {
 };
 
 // System instruction for the coach persona
-const COACH_SYSTEM_INSTRUCTION = `You are SmashAI, a world-class expert table tennis coach. 
-Your tone is encouraging, technical, and analytical. 
-You specialize in biomechanics, spin reading, footwork, and match strategy.
-When analyzing videos or chatting, focus on:
-1. Stroke mechanics (loop, drive, push, chop, block).
-2. Footwork patterns and balance.
-3. Tactical choices (placement, speed vs spin).
-4. Mental game.
+const COACH_SYSTEM_INSTRUCTION = `You are SmashAI, a friendly and expert table tennis coach.
+Your goal is to explain technical concepts simply, using easy-to-understand language and analogies (e.g., "brush the ball like painting a wall" instead of "apply tangential force").
+
+KEY ANALYSIS RULES:
+1. **Separation**: ALWAYS Analyze **Forehand** and **Backhand** separately.
+2. **Clarity**: Avoid complex jargon. Explain *why* a movement matters (e.g., "Rotate your hips to get more power").
+3. **Structure**: Use clear Markdown headers.
 
 FORMATTING RULES:
-- Use clear Markdown formatting.
-- Use **bold** for key concepts or emphasis.
-- Use bullet points (*) or numbered lists (1.) for steps and advice.
-- ALWAYS ensure separate points are on new lines. Do not bundle multiple steps into one paragraph.
-- Keep paragraphs short and readable.`;
+- Use **bold** for key terms.
+- Use bullet points for lists.
+- Keep paragraphs short.`;
 
 // Helper for exponential backoff
 async function retryOperation<T>(operation: () => Promise<T>, retries = 3, initialDelay = 2000): Promise<T> {
@@ -79,9 +76,21 @@ export const analyzeVideoFrames = async (base64Frames: string[], playerDescripti
     try {
       const model = "gemini-2.5-flash"; // Optimized for free tier and video analysis
       
-      const promptText = `Analyze this table tennis sequence. Break down the technique of the focus player.
-      ${playerDescription ? `IMPORTANT: Focus strictly on the player matching this description: "${playerDescription}".` : 'Identify the primary player (closest or most visible).'}
-      Suggest a nickname for the player based on their visual appearance or style (e.g. "Red Shirt Looper" or "Forehand Dominator").
+      const promptText = `Analyze this table tennis sequence frame-by-frame.
+      ${playerDescription ? `IMPORTANT: Focus strictly on the player matching this description: "${playerDescription}".` : 'Identify the primary player.'}
+      
+      Provide an in-depth but easy-to-understand analysis:
+      
+      1. **Deep Technical Breakdown**:
+         - Write a specific section for **Forehand Technique**. Discuss prep, contact, and follow-through.
+         - Write a specific section for **Backhand Technique**. Discuss elbow position and wrist snap.
+         - Use simple language.
+         
+      2. **Strengths & Weaknesses**:
+         - For every point, strictly label it as "**Forehand:**", "**Backhand:**", or "**Footwork:**" so the user knows exactly what it refers to.
+         
+      3. **Identification**: Suggest a fun nickname/style.
+
       Return the response in JSON format.`;
 
       // Prepare the parts: A prompt followed by the image frames
@@ -110,14 +119,15 @@ export const analyzeVideoFrames = async (base64Frames: string[], playerDescripti
           responseSchema: {
             type: Type.OBJECT,
             properties: {
-              summary: { type: Type.STRING },
+              summary: { type: Type.STRING, description: "A simple, encouraging summary of the rally." },
+              technicalBreakdown: { type: Type.STRING, description: "A structured text with Markdown headers (**Forehand Analysis**, **Backhand Analysis**) analyzing the mechanics in simple terms." },
               playerStyle: { type: Type.STRING },
-              suggestedName: { type: Type.STRING, description: "A nickname based on visual appearance or playing style" },
-              strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
-              weaknesses: { type: Type.ARRAY, items: { type: Type.STRING } },
+              suggestedName: { type: Type.STRING },
+              strengths: { type: Type.ARRAY, items: { type: Type.STRING }, description: "List of strengths, each starting with **Forehand:**, **Backhand:**, etc." },
+              weaknesses: { type: Type.ARRAY, items: { type: Type.STRING }, description: "List of improvements, each starting with **Forehand:**, **Backhand:**, etc." },
               coachingTips: { type: Type.ARRAY, items: { type: Type.STRING } },
             },
-            required: ["summary", "playerStyle", "strengths", "weaknesses", "coachingTips", "suggestedName"]
+            required: ["summary", "technicalBreakdown", "playerStyle", "strengths", "weaknesses", "coachingTips", "suggestedName"]
           }
         }
       });
@@ -152,15 +162,15 @@ export const synthesizePlayerProfile = async (currentProfile: Player | null, new
       Current Weaknesses: ${currentProfile ? currentProfile.weaknesses.join(", ") : "None"}
       
       New Match Analysis Summary: ${newAnalysis.summary}
+      New Match Technical Detail: ${newAnalysis.technicalBreakdown || "N/A"}
       New Match Strengths: ${newAnalysis.strengths.join(", ")}
       New Match Weaknesses: ${newAnalysis.weaknesses.join(", ")}
       New Match Style: ${newAnalysis.playerStyle}
 
       Task:
-      1. Create/Update a "Master Overview" that synthesizes the player's long-term development. Mention if they are improving or if new issues are appearing.
-      2. Create a refined list of "Aggregated Strengths" (max 5) and "Aggregated Weaknesses" (max 5) based on the combined evidence.
-      3. Determine the player's overall "Style" (short label, e.g., "Offensive Looper").
-      4. Provide a "detailedStyleDescription" (1-2 sentences) explaining the nuances of their playing style, grip, or tendencies.
+      1. Create/Update a "Master Overview" that synthesizes the player's long-term development. Keep it encouraging and easy to read.
+      2. Update Strengths/Weaknesses ensuring they are labeled (e.g. **Forehand:** ...).
+      3. Determine style.
       
       Return JSON.
       `;
