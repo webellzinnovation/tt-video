@@ -12,12 +12,15 @@ export const Button: React.FC<ButtonProps> = ({
   className = '', 
   ...props 
 }) => {
-  const baseStyle = "inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900 disabled:opacity-50 disabled:cursor-not-allowed";
+  const baseStyle = "inline-flex items-center justify-center px-5 py-2.5 text-sm font-medium rounded-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-offset-white disabled:opacity-50 disabled:cursor-not-allowed";
   
   const variants = {
-    primary: "bg-lime-500 text-slate-900 hover:bg-lime-400 focus:ring-lime-500",
-    secondary: "bg-slate-700 text-white hover:bg-slate-600 focus:ring-slate-500",
-    ghost: "bg-transparent text-slate-300 hover:text-white hover:bg-slate-800 focus:ring-slate-500",
+    // Primary: Black background, white text (Sophisticated)
+    primary: "bg-gray-900 text-white hover:bg-black shadow-lg shadow-gray-200 focus:ring-gray-900",
+    // Secondary: White background, border, gray text
+    secondary: "bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 hover:border-gray-300 focus:ring-gray-200 shadow-sm",
+    // Ghost: Transparent, gray text
+    ghost: "bg-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100 focus:ring-gray-200",
   };
 
   return (

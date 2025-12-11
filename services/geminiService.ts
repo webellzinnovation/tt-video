@@ -36,18 +36,17 @@ export const getStoredApiKey = () => {
 };
 
 // System instruction for the coach persona
-const COACH_SYSTEM_INSTRUCTION = `You are SmashAI, a friendly and expert table tennis coach.
-Your goal is to explain technical concepts simply, using easy-to-understand language and analogies (e.g., "brush the ball like painting a wall" instead of "apply tangential force").
-
-KEY ANALYSIS RULES:
-1. **Separation**: ALWAYS Analyze **Forehand** and **Backhand** separately.
-2. **Clarity**: Avoid complex jargon. Explain *why* a movement matters (e.g., "Rotate your hips to get more power").
-3. **Structure**: Use clear Markdown headers.
+const COACH_SYSTEM_INSTRUCTION = `You are SmashAI, a world-class expert table tennis coach with deep knowledge of biomechanics and professional technique (Chinese and European styles). 
+Your analysis must be rigorous, specific, and technical. Do not give generic advice.
+Focus on:
+1. Biomechanics: Kinetic chain, weight transfer, joint angles (wrist, elbow, shoulder), and contact points.
+2. Footwork: Split-step timing, center of gravity, recovery paths, and micro-adjustments.
+3. Tactics: Placement intentions, spin variation, and opening strategies.
 
 FORMATTING RULES:
-- Use **bold** for key terms.
-- Use bullet points for lists.
-- Keep paragraphs short.`;
+- Use clear Markdown formatting.
+- Use **bold** for key concepts.
+- Provide actionable corrections.`;
 
 // Helper for exponential backoff
 async function retryOperation<T>(operation: () => Promise<T>, retries = 3, initialDelay = 2000): Promise<T> {
@@ -76,20 +75,17 @@ export const analyzeVideoFrames = async (base64Frames: string[], playerDescripti
     try {
       const model = "gemini-2.5-flash"; // Optimized for free tier and video analysis
       
-      const promptText = `Analyze this table tennis sequence frame-by-frame.
-      ${playerDescription ? `IMPORTANT: Focus strictly on the player matching this description: "${playerDescription}".` : 'Identify the primary player.'}
+      const promptText = `Analyze this table tennis sequence with extreme technical depth.
+      ${playerDescription ? `IMPORTANT: Focus strictly on the player matching this description: "${playerDescription}".` : 'Identify the primary player (closest or most visible).'}
+      Suggest a nickname for the player based on their visual appearance or style.
       
-      Provide an in-depth but easy-to-understand analysis:
-      
-      1. **Deep Technical Breakdown**:
-         - Write a specific section for **Forehand Technique**. Discuss prep, contact, and follow-through.
-         - Write a specific section for **Backhand Technique**. Discuss elbow position and wrist snap.
-         - Use simple language.
-         
-      2. **Strengths & Weaknesses**:
-         - For every point, strictly label it as "**Forehand:**", "**Backhand:**", or "**Footwork:**" so the user knows exactly what it refers to.
-         
-      3. **Identification**: Suggest a fun nickname/style.
+      Provide detailed breakdowns for:
+      - Forehand Technique (loop/drive mechanics, arm slot, rotation)
+      - Backhand Technique (punch/block/loop mechanics, wrist usage)
+      - Footwork (split step, movement patterns, balance)
+      - Service & Return (spin quality, readiness)
+      - Match Tactics (shot placement, decision making)
+      - Stance & Posture (ready position, center of gravity)
 
       Return the response in JSON format.`;
 
@@ -119,15 +115,23 @@ export const analyzeVideoFrames = async (base64Frames: string[], playerDescripti
           responseSchema: {
             type: Type.OBJECT,
             properties: {
-              summary: { type: Type.STRING, description: "A simple, encouraging summary of the rally." },
-              technicalBreakdown: { type: Type.STRING, description: "A structured text with Markdown headers (**Forehand Analysis**, **Backhand Analysis**) analyzing the mechanics in simple terms." },
+              summary: { type: Type.STRING },
               playerStyle: { type: Type.STRING },
-              suggestedName: { type: Type.STRING },
-              strengths: { type: Type.ARRAY, items: { type: Type.STRING }, description: "List of strengths, each starting with **Forehand:**, **Backhand:**, etc." },
-              weaknesses: { type: Type.ARRAY, items: { type: Type.STRING }, description: "List of improvements, each starting with **Forehand:**, **Backhand:**, etc." },
+              suggestedName: { type: Type.STRING, description: "A nickname based on visual appearance or playing style" },
+              strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+              weaknesses: { type: Type.ARRAY, items: { type: Type.STRING } },
               coachingTips: { type: Type.ARRAY, items: { type: Type.STRING } },
+              forehandTechnique: { type: Type.STRING, description: "Detailed biomechanical analysis of forehand strokes" },
+              backhandTechnique: { type: Type.STRING, description: "Detailed biomechanical analysis of backhand strokes" },
+              footwork: { type: Type.STRING, description: "Analysis of movement, split-step, and balance" },
+              serviceReturn: { type: Type.STRING, description: "Analysis of service motion and return readiness" },
+              matchTactics: { type: Type.STRING, description: "Analysis of placement, shot selection, and strategy" },
+              stancePosturing: { type: Type.STRING, description: "Analysis of ready position and body posture" }
             },
-            required: ["summary", "technicalBreakdown", "playerStyle", "strengths", "weaknesses", "coachingTips", "suggestedName"]
+            required: [
+                "summary", "playerStyle", "strengths", "weaknesses", "coachingTips", "suggestedName",
+                "forehandTechnique", "backhandTechnique", "footwork", "serviceReturn", "matchTactics", "stancePosturing"
+            ]
           }
         }
       });
@@ -161,16 +165,18 @@ export const synthesizePlayerProfile = async (currentProfile: Player | null, new
       Current Strengths: ${currentProfile ? currentProfile.strengths.join(", ") : "None"}
       Current Weaknesses: ${currentProfile ? currentProfile.weaknesses.join(", ") : "None"}
       
-      New Match Analysis Summary: ${newAnalysis.summary}
-      New Match Technical Detail: ${newAnalysis.technicalBreakdown || "N/A"}
-      New Match Strengths: ${newAnalysis.strengths.join(", ")}
-      New Match Weaknesses: ${newAnalysis.weaknesses.join(", ")}
-      New Match Style: ${newAnalysis.playerStyle}
+      New Match Analysis:
+      Summary: ${newAnalysis.summary}
+      Forehand: ${newAnalysis.forehandTechnique}
+      Backhand: ${newAnalysis.backhandTechnique}
+      Footwork: ${newAnalysis.footwork}
+      Tactics: ${newAnalysis.matchTactics}
 
       Task:
-      1. Create/Update a "Master Overview" that synthesizes the player's long-term development. Keep it encouraging and easy to read.
-      2. Update Strengths/Weaknesses ensuring they are labeled (e.g. **Forehand:** ...).
-      3. Determine style.
+      1. Create/Update a "Master Overview" that synthesizes the player's long-term development. Mention if they are improving or if new issues are appearing.
+      2. Create a refined list of "Aggregated Strengths" (max 5) and "Aggregated Weaknesses" (max 5) based on the combined evidence.
+      3. Determine the player's overall "Style" (short label, e.g., "Offensive Looper").
+      4. Provide a "detailedStyleDescription" (1-2 sentences) explaining the nuances of their playing style, grip, or tendencies.
       
       Return JSON.
       `;

@@ -9,12 +9,18 @@ export interface AnalysisData {
   id: string;
   timestamp: number;
   summary: string;
-  technicalBreakdown?: string; // Detailed biomechanical analysis
   strengths: string[];
   weaknesses: string[];
   coachingTips: string[];
   playerStyle: string;
   suggestedName: string;
+  // New Detailed Technical Fields
+  forehandTechnique: string;
+  backhandTechnique: string;
+  footwork: string;
+  serviceReturn: string;
+  matchTactics: string;
+  stancePosturing: string;
 }
 
 export interface Player {
