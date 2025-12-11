@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChatMessage, AnalysisData } from '../types';
+import { ChatMessage, AnalysisData, Player } from '../types';
 import { createChatSession } from '../services/geminiService';
 import { Button } from './Button';
 import { Chat } from '@google/genai';
 
 interface ChatCoachProps {
   analysisContext: AnalysisData | null;
+  playerContext?: Player | null;
 }
 
 // --- Markdown Rendering Helpers ---
@@ -93,12 +94,12 @@ const FormattedMessage: React.FC<{ text: string; role: 'user' | 'model' }> = ({ 
 
 // --- Component ---
 
-export const ChatCoach: React.FC<ChatCoachProps> = ({ analysisContext }) => {
+export const ChatCoach: React.FC<ChatCoachProps> = ({ analysisContext, playerContext }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'model',
-      text: "Hi! I'm your SmashAI Coach. Upload a video for a detailed breakdown, or ask me anything about table tennis strategy, equipment, or technique right now!",
+      text: "Hi! I'm your SmashAI Coach. Ask me about technique, strategy, or specific matches from the history!",
       timestamp: Date.now()
     }
   ]);
@@ -106,28 +107,67 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({ analysisContext }) => {
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const chatSessionRef = useRef<Chat | null>(null);
-  const hasInitializedContext = useRef(false);
+  const isFirstLoad = useRef(true);
+  const lastContextId = useRef<string | null>(null);
 
   useEffect(() => {
-    chatSessionRef.current = createChatSession();
+    if (!chatSessionRef.current) {
+        chatSessionRef.current = createChatSession();
+    }
   }, []);
 
+  // Effect to handle context switching
   useEffect(() => {
-    if (analysisContext && chatSessionRef.current && !hasInitializedContext.current) {
-      const contextMessage = `I have just analyzed a video. Here is the summary: ${JSON.stringify(analysisContext)}. 
-      Please use this context for our conversation if I ask about the video.`;
-      
-      chatSessionRef.current.sendMessage({ message: contextMessage }).then(() => {
-         setMessages(prev => [...prev, {
-             id: Date.now().toString(),
-             role: 'model',
-             text: "I've analyzed your video! What specifically would you like to work on based on what I saw?",
-             timestamp: Date.now()
-         }]);
-      });
-      hasInitializedContext.current = true;
-    }
-  }, [analysisContext]);
+    const updateContext = async () => {
+        if (!chatSessionRef.current) return;
+
+        // Determine current context ID to avoid redundant updates
+        const currentId = analysisContext ? analysisContext.id : (playerContext ? playerContext.id : 'none');
+        
+        // If we are just loading or switching context
+        if (lastContextId.current !== currentId) {
+            let contextMessage = '';
+            
+            if (analysisContext) {
+                 contextMessage = `System: User is now focusing on a specific match analysis. 
+                 Data: ${JSON.stringify(analysisContext)}. 
+                 Answer questions specifically about this match's technique and tactics.`;
+            } else if (playerContext) {
+                 // Strip history to save tokens, only send summary
+                 const { history, ...profile } = playerContext;
+                 contextMessage = `System: User is viewing player profile: ${playerContext.name}. 
+                 Profile Data: ${JSON.stringify(profile)}. 
+                 Match History Count: ${history.length}. 
+                 Answer questions about this player's overall style, strengths, and development.`;
+            }
+
+            if (contextMessage) {
+                try {
+                    // Send hidden context message
+                    await chatSessionRef.current.sendMessage({ message: contextMessage });
+                    lastContextId.current = currentId;
+                    
+                    // Optional: Add a visual indicator in chat only if it's not the very first render
+                    if (!isFirstLoad.current) {
+                         setMessages(prev => [...prev, {
+                             id: Date.now().toString(),
+                             role: 'model',
+                             text: analysisContext 
+                                ? `I'm now looking at the match from ${new Date(analysisContext.timestamp).toLocaleDateString()}. What do you want to review?`
+                                : `I'm looking at ${playerContext?.name}'s overall profile. How can we improve their game?`,
+                             timestamp: Date.now()
+                         }]);
+                    }
+                } catch (e) {
+                    console.error("Failed to update chat context", e);
+                }
+            }
+        }
+        isFirstLoad.current = false;
+    };
+    
+    updateContext();
+  }, [analysisContext, playerContext]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -183,9 +223,11 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({ analysisContext }) => {
                 <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-6-3a2 2 0 11-4 0 2 2 0 014 0zm-2 4a5 5 0 00-4.546 2.916A5.986 5.986 0 0010 16a5.986 5.986 0 004.546-2.084A5 5 0 0010 11z" clipRule="evenodd" />
             </svg>
         </div>
-        <div>
+        <div className="flex-1">
           <h3 className="text-gray-900 font-bold">Coach AI</h3>
-          <p className="text-xs text-gray-500">Gemini Powered</p>
+          <p className="text-xs text-gray-500 truncate">
+             {analysisContext ? 'Analyzing Match' : (playerContext ? `Viewing ${playerContext.name}` : 'Ready')}
+          </p>
         </div>
       </div>
 

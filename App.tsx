@@ -83,12 +83,12 @@ const App: React.FC = () => {
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisData | null>(null);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [targetPlayerDesc, setTargetPlayerDesc] = useState('');
   const [activeMobileTab, setActiveMobileTab] = useState<'video' | 'chat'>('video');
   const [isVideoExpanded, setIsVideoExpanded] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   
-  // Player State with robust persistence
+  // Player State
   const [players, setPlayers] = useState<Player[]>(() => {
     try {
       const saved = localStorage.getItem('smashai_players');
@@ -101,9 +101,22 @@ const App: React.FC = () => {
   const [isSavingPlayer, setIsSavingPlayer] = useState(false);
   
   // Active Player Context
-  const [activePlayerId, setActivePlayerId] = useState<string | null>(null);
+  const [activePlayerId, setActivePlayerId] = useState<string | null>(() => {
+     // Try to restore last active player or default to first
+     const saved = localStorage.getItem('smashai_players');
+     if (saved) {
+         const parsed = JSON.parse(saved);
+         return parsed.length > 0 ? parsed[0].id : null;
+     }
+     return null;
+  });
+  
+  // Quick Create Player State
   const [isCreatingPlayer, setIsCreatingPlayer] = useState(false);
   const [newPlayerName, setNewPlayerName] = useState('');
+
+  // Derived Active Player
+  const activePlayer = players.find(p => p.id === activePlayerId);
 
   // Camera & Recording State
   const [isCameraMode, setIsCameraMode] = useState(false);
@@ -123,6 +136,17 @@ const App: React.FC = () => {
       console.error("Failed to save player data to localStorage", error);
     }
   }, [players]);
+
+  // Safety check for invalid player ID
+  useEffect(() => {
+    if (activePlayerId && !players.find(p => p.id === activePlayerId)) {
+        if (players.length > 0) {
+            setActivePlayerId(players[0].id);
+        } else {
+            setActivePlayerId(null);
+        }
+    }
+  }, [activePlayerId, players]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -166,7 +190,7 @@ const App: React.FC = () => {
           id: crypto.randomUUID(),
           name: newPlayerName.trim(),
           style: 'New Player',
-          detailedStyleDescription: 'Profile created. Awaiting match analysis for style details.',
+          detailedStyleDescription: 'Profile created.',
           overview: 'New player profile created.',
           strengths: [],
           weaknesses: [],
@@ -193,6 +217,7 @@ const App: React.FC = () => {
         lastUpdated: Date.now()
     };
     setPlayers(prev => [...prev, newPlayer]);
+    setActivePlayerId(newPlayer.id); // Auto-select newly created player
     return newPlayer;
   };
 
@@ -236,6 +261,11 @@ const App: React.FC = () => {
 
   const handleUpdatePlayer = (updatedPlayer: Player) => {
       setPlayers(prev => prev.map(p => p.id === updatedPlayer.id ? updatedPlayer : p));
+  };
+
+  const handleSelectPlayerForTraining = (player: Player) => {
+      setActivePlayerId(player.id);
+      setViewMode(ViewMode.ANALYSIS);
   };
 
   // Camera Functions
@@ -323,7 +353,6 @@ const App: React.FC = () => {
   if (viewMode === ViewMode.PLAYERS) {
       return (
           <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col md:flex-row overflow-hidden font-sans">
-               <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
                {/* Sidebar - Desktop Only */}
                <aside className="hidden md:flex w-20 lg:w-72 bg-white border-r border-gray-100 flex-col items-center lg:items-start p-6 shrink-0 z-20 h-screen shadow-sm">
                     <div className="flex items-center gap-3 mb-12 cursor-pointer" onClick={() => setViewMode(ViewMode.ANALYSIS)}>
@@ -345,210 +374,118 @@ const App: React.FC = () => {
                             <span className="hidden lg:block font-medium">Roster & Stats</span>
                         </button>
                     </nav>
-                    <button onClick={() => setIsSettingsOpen(true)} className="flex items-center gap-3 p-3.5 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-gray-900 transition-colors w-full mt-auto">
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        <span className="hidden lg:block font-medium">Settings</span>
+                    
+                     {/* Settings Button */}
+                    <button 
+                        onClick={() => setIsSettingsOpen(true)}
+                        className="mt-auto flex items-center justify-center gap-2 w-full p-3.5 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-gray-900 transition-colors font-medium mb-2"
+                    >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                        <span className="hidden lg:block">Settings</span>
                     </button>
-               </aside>
 
-               <main className="flex-1 flex flex-col h-screen overflow-hidden pb-16 md:pb-0 bg-gray-50">
-                   <PlayersView 
-                        players={players} 
-                        onBack={() => setViewMode(ViewMode.ANALYSIS)} 
-                        onUpdatePlayer={handleUpdatePlayer}
-                        onAddPlayer={handleAddPlayer}
-                   />
-               </main>
-
-                {/* Mobile Bottom Nav */}
-                <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex justify-around items-center p-2 z-50">
-                    <button onClick={() => setViewMode(ViewMode.ANALYSIS)} className="flex flex-col items-center p-2 text-gray-400 hover:text-gray-900">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                        <span className="text-[10px] mt-1 font-medium">Training</span>
+                    {/* Desktop Add Player Button */}
+                    <button 
+                        onClick={() => setIsCreatingPlayer(true)}
+                        className="flex items-center justify-center gap-2 w-full p-3.5 rounded-xl border-2 border-dashed border-gray-200 text-gray-500 hover:border-gray-900 hover:text-gray-900 transition-colors font-medium"
+                    >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+                        <span className="hidden lg:block">Add Player</span>
                     </button>
-                    <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="flex flex-col items-center p-2 text-gray-900">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                        <span className="text-[10px] mt-1 font-medium">Players</span>
-                    </button>
-                    <button onClick={() => setIsSettingsOpen(true)} className="flex flex-col items-center p-2 text-gray-400 hover:text-gray-900">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        <span className="text-[10px] mt-1 font-medium">Settings</span>
-                    </button>
-                </div>
-          </div>
-      );
-  }
+                </aside>
 
-  // --- PLAYER SELECTION SCREEN ---
-  // If no active player is selected and we are in Analysis mode, show the selection grid.
-  if (viewMode === ViewMode.ANALYSIS && !activePlayerId) {
-      return (
-          <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col items-center justify-center p-6 pb-20 md:pb-6 relative">
-              <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
-              
-              {/* Settings Button absolute positioned for this view */}
-              <button 
-                onClick={() => setIsSettingsOpen(true)}
-                className="absolute top-6 right-6 p-2 text-gray-400 hover:text-gray-900 transition-colors md:block hidden"
-                title="Settings"
-              >
-                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-              </button>
+              {/* Main Content Area */}
+              <main className="flex-1 flex flex-col h-screen overflow-hidden relative pb-16 md:pb-0 bg-gray-50">
+                <PlayersView 
+                    players={players} 
+                    onBack={() => setViewMode(ViewMode.ANALYSIS)} 
+                    onUpdatePlayer={handleUpdatePlayer}
+                    onAddPlayer={handleAddPlayer}
+                    onSelectPlayer={handleSelectPlayerForTraining}
+                />
+                
+                {/* Settings Modal - Rendered here to cover everything */}
+                <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+              </main>
 
-              <div className="w-full max-w-4xl animate-fade-in-up">
-                  <div className="text-center mb-12">
-                      <div className="inline-flex items-center justify-center w-20 h-20 bg-gray-900 rounded-2xl shadow-xl mb-6">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 text-white" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>
-                            <circle cx="12" cy="12" r="3"/>
-                        </svg>
-                      </div>
-                      <h1 className="text-3xl md:text-5xl font-bold text-gray-900 mb-3 tracking-tight">Who is training today?</h1>
-                      <p className="text-gray-500 text-base md:text-xl">Select a player to begin a video analysis session</p>
-                  </div>
-
-                  {isCreatingPlayer ? (
-                      <div className="bg-white border border-gray-100 p-8 rounded-[2rem] shadow-xl max-w-md mx-auto">
-                          <h2 className="text-xl font-bold text-gray-900 mb-6">New Athlete Profile</h2>
-                          <input
-                            type="text"
-                            placeholder="Player Name"
-                            value={newPlayerName}
-                            onChange={(e) => setNewPlayerName(e.target.value)}
-                            className="w-full bg-gray-50 border border-gray-200 text-gray-900 rounded-xl px-5 py-4 mb-6 focus:ring-2 focus:ring-gray-900 outline-none transition-shadow"
-                            autoFocus
-                            onKeyDown={(e) => e.key === 'Enter' && createPlayer()}
-                          />
-                          <div className="flex gap-4">
-                              <Button onClick={createPlayer} disabled={!newPlayerName.trim()} className="flex-1 rounded-xl">Create & Start</Button>
-                              <Button variant="ghost" onClick={() => setIsCreatingPlayer(false)}>Cancel</Button>
-                          </div>
-                      </div>
-                  ) : (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
-                          {/* New Player Button */}
-                          <button 
-                            onClick={() => setIsCreatingPlayer(true)}
-                            className="aspect-square bg-white border border-dashed border-gray-300 rounded-[2rem] flex flex-col items-center justify-center gap-4 hover:border-gray-900 hover:shadow-lg transition-all group"
-                          >
-                              <div className="w-14 h-14 rounded-full bg-gray-50 flex items-center justify-center group-hover:bg-gray-100 transition-colors">
-                                  <svg className="w-6 h-6 text-gray-400 group-hover:text-gray-900" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-                              </div>
-                              <span className="font-bold text-gray-400 group-hover:text-gray-900">New Player</span>
-                          </button>
-
-                          {/* Existing Players */}
-                          {players.map(player => (
-                              <button
-                                key={player.id}
-                                onClick={() => setActivePlayerId(player.id)}
-                                className="aspect-square bg-white border border-gray-100 rounded-[2rem] flex flex-col items-center justify-center gap-4 hover:shadow-xl hover:scale-105 transition-all relative overflow-hidden group"
-                              >
-                                  <div className="w-16 h-16 rounded-full bg-gray-50 border border-gray-100 flex items-center justify-center text-xl font-bold text-gray-900 group-hover:bg-gray-900 group-hover:text-white transition-colors">
-                                      {player.name.substring(0, 2).toUpperCase()}
-                                  </div>
-                                  <div className="text-center px-4 w-full">
-                                      <span className="block font-bold text-gray-900 truncate w-full">{player.name}</span>
-                                      <span className="text-xs text-gray-400 group-hover:text-gray-500 truncate">{player.style}</span>
-                                  </div>
-                              </button>
-                          ))}
-                      </div>
-                  )}
-                  
-                  {players.length > 0 && (
-                      <div className="mt-16 text-center pb-8">
-                           <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="text-gray-500 hover:text-gray-900 text-sm font-semibold transition-colors">
-                               View All Rosters & History &rarr;
-                           </button>
-                      </div>
-                  )}
-              </div>
-              
-              {/* Mobile Bottom Nav */}
-                <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex justify-around items-center p-2 z-50">
-                    <button onClick={() => setViewMode(ViewMode.ANALYSIS)} className="flex flex-col items-center p-2 text-gray-900">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                        <span className="text-[10px] mt-1 font-medium">Training</span>
-                    </button>
-                    <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="flex flex-col items-center p-2 text-gray-400 hover:text-gray-900">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                        <span className="text-[10px] mt-1 font-medium">Players</span>
-                    </button>
-                    <button onClick={() => setIsSettingsOpen(true)} className="flex flex-col items-center p-2 text-gray-400 hover:text-gray-900">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        <span className="text-[10px] mt-1 font-medium">Settings</span>
-                    </button>
-                </div>
-          </div>
-      );
-  }
-
-  // --- MAIN APP (VIDEO ANALYSIS) ---
-  const activePlayer = players.find(p => p.id === activePlayerId);
-
-  return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col md:flex-row overflow-hidden font-sans">
-      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
-      {/* Sidebar Navigation - Desktop Only */}
-      <aside className="hidden md:flex w-20 lg:w-72 bg-white border-r border-gray-100 flex-col items-center lg:items-start p-6 shrink-0 z-20">
-        <div className="flex items-center gap-3 mb-12 cursor-pointer" onClick={() => setViewMode(ViewMode.ANALYSIS)}>
-            <div className="w-10 h-10 bg-gray-900 rounded-xl flex items-center justify-center shadow-lg">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>
-                <circle cx="12" cy="12" r="3"/>
-              </svg>
-            </div>
-            <span className="hidden lg:block text-2xl font-bold tracking-tight text-gray-900">SmashAI</span>
-        </div>
-
-        <div className="w-full mb-6 pb-6 border-b border-gray-100">
-            <div className="flex flex-col gap-2">
-                <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Current Session</span>
-                <div className="flex items-center gap-3 px-3 py-2 rounded-xl bg-gray-50 border border-gray-100">
-                    <div className="w-8 h-8 rounded-full bg-gray-900 text-white flex items-center justify-center text-xs font-bold">
-                        {activePlayer?.name.substring(0, 2).toUpperCase()}
-                    </div>
-                    <span className="text-sm font-bold truncate hidden lg:block">{activePlayer?.name || 'No Selection'}</span>
-                </div>
-                <button 
-                    onClick={() => { setActivePlayerId(null); setAnalysis(null); setVideoFile(null); setAppState(AppState.IDLE); }}
-                    className="text-xs text-gray-500 hover:text-gray-900 text-left px-2 font-medium"
-                >
-                    Change Player
+             {/* Mobile Bottom Nav */}
+             <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex justify-around items-center p-2 z-50">
+                <button onClick={() => setViewMode(ViewMode.ANALYSIS)} className={`flex flex-col items-center p-2 ${viewMode === ViewMode.ANALYSIS ? 'text-gray-400 hover:text-gray-900' : 'text-gray-400'}`}>
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                    <span className="text-[10px] mt-1 font-medium">Training</span>
+                </button>
+                <button onClick={() => setViewMode(ViewMode.PLAYERS)} className={`flex flex-col items-center p-2 ${viewMode === ViewMode.PLAYERS ? 'text-gray-900' : 'text-gray-900'}`}>
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    <span className="text-[10px] mt-1 font-medium">Players</span>
                 </button>
             </div>
-        </div>
+          </div>
+      );
+  }
 
-        <nav className="flex flex-col gap-2 w-full flex-1">
-            <button onClick={() => setViewMode(ViewMode.ANALYSIS)} className="flex items-center gap-3 p-3.5 rounded-xl bg-gray-900 text-white shadow-md">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                <span className="hidden lg:block font-medium">Training</span>
-            </button>
-             <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="flex items-center gap-3 p-3.5 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-gray-900 transition-colors">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                <span className="hidden lg:block font-medium">Roster & Stats</span>
-            </button>
-        </nav>
-        <button onClick={() => setIsSettingsOpen(true)} className="flex items-center gap-3 p-3.5 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-gray-900 transition-colors w-full mt-auto">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-            <span className="hidden lg:block font-medium">Settings</span>
-        </button>
+  return (
+          <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col md:flex-row overflow-hidden font-sans">
+               
+               {/* Add Player Modal */}
+               {isCreatingPlayer && (
+                   <div className="fixed inset-0 z-[60] flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4">
+                       <div className="bg-white rounded-[2rem] p-8 w-full max-w-sm shadow-2xl animate-fade-in-up">
+                           <h2 className="text-2xl font-bold text-gray-900 mb-4">Add Player</h2>
+                           <input 
+                               type="text" 
+                               value={newPlayerName}
+                               onChange={(e) => setNewPlayerName(e.target.value)}
+                               placeholder="Player Name"
+                               className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-gray-900 focus:ring-2 focus:ring-gray-900 outline-none mb-6"
+                               autoFocus
+                           />
+                           <div className="flex gap-3">
+                               <Button onClick={createPlayer} disabled={!newPlayerName.trim()} className="flex-1">Create</Button>
+                               <Button variant="ghost" onClick={() => setIsCreatingPlayer(false)} className="flex-1">Cancel</Button>
+                           </div>
+                       </div>
+                   </div>
+               )}
+
+               {/* Sidebar - Desktop Only */}
+               <aside className="hidden md:flex w-20 lg:w-72 bg-white border-r border-gray-100 flex-col items-center lg:items-start p-6 shrink-0 z-20 h-screen shadow-sm">
+                    <div className="flex items-center gap-3 mb-12 cursor-pointer" onClick={() => setViewMode(ViewMode.ANALYSIS)}>
+                        <div className="w-10 h-10 bg-gray-900 rounded-xl flex items-center justify-center shadow-lg">
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                        </div>
+                        <span className="hidden lg:block text-2xl font-bold tracking-tight text-gray-900">SmashAI</span>
+                    </div>
+                    <nav className="flex flex-col gap-2 w-full flex-1">
+                        <button onClick={() => setViewMode(ViewMode.ANALYSIS)} className="flex items-center gap-3 p-3.5 rounded-xl bg-gray-900 text-white shadow-md">
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                            <span className="hidden lg:block font-medium">Training</span>
+                        </button>
+                        <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="flex items-center gap-3 p-3.5 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-gray-900 transition-colors">
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                            <span className="hidden lg:block font-medium">Roster & Stats</span>
+                        </button>
+                    </nav>
+                    
+                    {/* Settings Button */}
+                    <button 
+                        onClick={() => setIsSettingsOpen(true)}
+                        className="mt-auto flex items-center justify-center gap-2 w-full p-3.5 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-gray-900 transition-colors font-medium mb-2"
+                    >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                        <span className="hidden lg:block">Settings</span>
+                    </button>
+
+                    {/* Desktop Add Player Button */}
+                    <button 
+                        onClick={() => setIsCreatingPlayer(true)}
+                        className="flex items-center justify-center gap-2 w-full p-3.5 rounded-xl border-2 border-dashed border-gray-200 text-gray-500 hover:border-gray-900 hover:text-gray-900 transition-colors font-medium"
+                    >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+                        <span className="hidden lg:block">Add Player</span>
+                    </button>
       </aside>
 
       {/* Main Content Area */}
@@ -557,9 +494,20 @@ const App: React.FC = () => {
         {/* Mobile Header */}
         <header className="md:hidden h-16 bg-white border-b border-gray-200 flex items-center px-4 justify-between shrink-0">
           <span className="text-xl font-bold text-gray-900">SmashAI</span>
-          <div className="flex items-center gap-3">
-             <span className="text-xs text-gray-900 font-bold border border-gray-200 bg-gray-50 px-2 py-1 rounded">{activePlayer?.name || 'No Selection'}</span>
-             <button onClick={() => setActivePlayerId(null)} className="text-xs text-gray-500 hover:text-gray-900">Change</button>
+          <div className="flex items-center gap-2">
+             <div className="flex items-center bg-gray-50 rounded-lg p-1 border border-gray-100">
+                <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="px-2 text-xs font-bold text-gray-900 max-w-[100px] truncate">
+                    {activePlayer?.name || 'Select Player'}
+                </button>
+                <div className="w-px h-4 bg-gray-300 mx-1"></div>
+                <button 
+                  onClick={() => setIsCreatingPlayer(true)}
+                  className="px-2 text-gray-500 hover:text-gray-900"
+                  title="Add Player"
+                >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+                </button>
+             </div>
           </div>
         </header>
 
@@ -589,9 +537,21 @@ const App: React.FC = () => {
                         
                         {/* Header for Session (Desktop Only) */}
                         <div className="hidden md:flex items-center justify-between">
-                             <h2 className="text-3xl font-bold text-gray-900 flex items-center gap-3 tracking-tight">
-                                 Training <span className="text-gray-300">/</span> {activePlayer?.name}
-                             </h2>
+                             <div className="flex items-center gap-3">
+                                 <h2 className="text-3xl font-bold text-gray-900 tracking-tight">Training</h2>
+                                 <span className="text-gray-300 text-3xl">/</span>
+                                 {activePlayer ? (
+                                     <div className="flex items-center gap-2">
+                                         <span className="text-3xl font-bold text-gray-900">{activePlayer.name}</span>
+                                         <button onClick={() => setViewMode(ViewMode.PLAYERS)} className="text-sm text-gray-400 hover:text-gray-900 underline">Change</button>
+                                     </div>
+                                 ) : (
+                                     <button onClick={() => setIsCreatingPlayer(true)} className="flex items-center gap-2 text-emerald-600 font-bold hover:text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg transition-colors">
+                                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+                                         Add Player
+                                     </button>
+                                 )}
+                             </div>
                              {analysis && (
                                  <div className="text-sm font-medium text-gray-600 bg-white px-4 py-1.5 rounded-full border border-gray-200 shadow-sm flex items-center gap-2">
                                      <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
@@ -600,8 +560,8 @@ const App: React.FC = () => {
                              )}
                         </div>
 
-                        {/* Video Player Card */}
-                        <div className={`bg-white rounded-[2rem] border border-gray-100 overflow-hidden shadow-sm relative flex flex-col shrink-0 transition-all duration-300 ${isVideoExpanded ? 'fixed inset-0 z-50 rounded-none h-screen bg-black' : 'min-h-[250px] md:min-h-[300px]'}`}>
+                        {/* Video Player Card - Increased height for modal visibility */}
+                        <div className={`bg-white rounded-[2rem] border border-gray-100 overflow-hidden shadow-sm relative flex flex-col shrink-0 transition-all duration-300 ${isVideoExpanded ? 'fixed inset-0 z-50 rounded-none h-screen bg-black' : 'min-h-[350px] max-w-lg mx-auto w-full'}`}>
                              {/* Video/Recording State */}
                              {!videoFile ? (
                                isCameraMode ? (
@@ -641,7 +601,7 @@ const App: React.FC = () => {
                                     <div className="flex flex-col lg:flex-row items-stretch gap-6 h-full">
                                         <div 
                                         onClick={() => fileInputRef.current?.click()}
-                                        className="flex-1 border-2 border-dashed border-gray-300 rounded-[2rem] bg-white hover:border-gray-900 transition-all cursor-pointer flex flex-col items-center justify-center p-8 group shadow-sm"
+                                        className="flex-1 border-2 border-dashed border-gray-300 rounded-[2rem] bg-white hover:border-gray-900 transition-all cursor-pointer flex flex-col items-center justify-center p-8 group shadow-sm min-h-[160px]"
                                         >
                                             <input 
                                                 type="file" 
@@ -659,7 +619,7 @@ const App: React.FC = () => {
 
                                         <div 
                                         onClick={startCamera}
-                                        className="flex-1 border-2 border-dashed border-gray-300 rounded-[2rem] bg-white hover:border-gray-900 transition-all cursor-pointer flex flex-col items-center justify-center p-8 group shadow-sm"
+                                        className="flex-1 border-2 border-dashed border-gray-300 rounded-[2rem] bg-white hover:border-gray-900 transition-all cursor-pointer flex flex-col items-center justify-center p-8 group shadow-sm min-h-[160px]"
                                         >
                                             <div className="p-4 rounded-full bg-gray-50 group-hover:bg-gray-100 transition-colors mb-4">
                                                 <svg className="w-8 h-8 text-gray-400 group-hover:text-gray-900" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
@@ -692,9 +652,9 @@ const App: React.FC = () => {
                                    </button>
 
                                    {appState === AppState.IDLE && !isVideoExpanded && (
-                                       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm flex flex-col items-center justify-center p-6 gap-6">
-                                            <div className="w-full max-w-sm bg-white p-6 rounded-2xl shadow-xl">
-                                                <label className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-3 block text-center">
+                                       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm flex flex-col items-center justify-center p-4 gap-4 z-10">
+                                            <div className="w-full max-w-sm bg-white p-6 rounded-2xl shadow-2xl">
+                                                <label className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-2 block text-center">
                                                     Identify Target Player
                                                 </label>
                                                 <input 
@@ -702,10 +662,10 @@ const App: React.FC = () => {
                                                     value={targetPlayerDesc}
                                                     onChange={(e) => setTargetPlayerDesc(e.target.value)}
                                                     placeholder="e.g. Red shirt, Near side..."
-                                                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-gray-900 text-center focus:ring-2 focus:ring-gray-900 placeholder-gray-400 outline-none"
+                                                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-gray-900 text-center focus:ring-2 focus:ring-gray-900 placeholder-gray-400 outline-none text-sm"
                                                     onClick={(e) => e.stopPropagation()}
                                                 />
-                                                <Button onClick={startAnalysis} className="w-full mt-4 text-lg py-3 rounded-xl shadow-lg">
+                                                <Button onClick={startAnalysis} className="w-full mt-4 text-sm py-3 rounded-xl shadow-lg font-bold">
                                                     Analyze Rally
                                                 </Button>
                                             </div>
@@ -877,16 +837,9 @@ const App: React.FC = () => {
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
                 <span className="text-[10px] mt-1 font-medium">Training</span>
             </button>
-            <button onClick={() => setViewMode(ViewMode.PLAYERS)} className={`flex flex-col items-center p-2 ${viewMode === ViewMode.PLAYERS ? 'text-gray-900' : 'text-gray-400'}`}>
+            <button onClick={() => setViewMode(ViewMode.PLAYERS)} className={`flex flex-col items-center p-2 ${viewMode === ViewMode.PLAYERS ? 'text-gray-900' : 'text-gray-900'}`}>
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 <span className="text-[10px] mt-1 font-medium">Players</span>
-            </button>
-            <button onClick={() => setIsSettingsOpen(true)} className="flex flex-col items-center p-2 text-gray-400 hover:text-gray-900">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                <span className="text-[10px] mt-1 font-medium">Settings</span>
             </button>
         </div>
       </main>

@@ -1,39 +1,8 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { AnalysisData, Player } from "../types";
 
-// Dynamic API Key Management
-const getEffectiveKey = () => {
-  try {
-    return localStorage.getItem('smashai_api_key') || process.env.API_KEY || 'dummy-key';
-  } catch (e) {
-    return process.env.API_KEY || 'dummy-key';
-  }
-};
-
-// Initialize client (this reference will be updated if key changes)
-let ai = new GoogleGenAI({ apiKey: getEffectiveKey() });
-
-export const updateApiKey = (key: string) => {
-  try {
-    if (key.trim()) {
-      localStorage.setItem('smashai_api_key', key.trim());
-    } else {
-      localStorage.removeItem('smashai_api_key');
-    }
-    // Re-initialize client with new key
-    ai = new GoogleGenAI({ apiKey: getEffectiveKey() });
-  } catch (e) {
-    console.error("Failed to save API key", e);
-  }
-};
-
-export const getStoredApiKey = () => {
-  try {
-     return localStorage.getItem('smashai_api_key') || '';
-  } catch (e) {
-     return '';
-  }
-};
+// Initialize client strictly with environment variable as per guidelines
+const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
 // System instruction for the coach persona
 const COACH_SYSTEM_INSTRUCTION = `You are SmashAI, a world-class expert table tennis coach with deep knowledge of biomechanics and professional technique (Chinese and European styles). 

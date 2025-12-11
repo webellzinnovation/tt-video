@@ -1,21 +1,29 @@
 import React, { useState } from 'react';
 import { Player, AnalysisData } from '../types';
 import { Button } from './Button';
+import { ChatCoach } from './ChatCoach';
 
 interface PlayersViewProps {
   players: Player[];
   onBack: () => void;
   onUpdatePlayer: (player: Player) => void;
   onAddPlayer?: (name: string) => Player;
+  onSelectPlayer?: (player: Player) => void;
 }
 
-export const PlayersView: React.FC<PlayersViewProps> = ({ players, onBack, onUpdatePlayer, onAddPlayer }) => {
+export const PlayersView: React.FC<PlayersViewProps> = ({ players, onBack, onUpdatePlayer, onAddPlayer, onSelectPlayer }) => {
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(players.length > 0 ? players[0] : null);
   const [selectedAnalysis, setSelectedAnalysis] = useState<AnalysisData | null>(null);
   
   // Mobile detail view state
   const [isDetailViewActive, setIsDetailViewActive] = useState(false);
   
+  // View Tab for Mobile/Tablet (Details vs Chat)
+  const [activeTab, setActiveTab] = useState<'details' | 'chat'>('details');
+
+  // Desktop Chat Toggle
+  const [isChatOpen, setIsChatOpen] = useState(false);
+
   // Edit Name State
   const [isEditingName, setIsEditingName] = useState(false);
   const [editNameValue, setEditNameValue] = useState('');
@@ -35,31 +43,23 @@ export const PlayersView: React.FC<PlayersViewProps> = ({ players, onBack, onUpd
     }
   };
 
-  if (players.length === 0 && !isCreating) {
-      return (
-          <div className="flex flex-col items-center justify-center h-full p-8 text-center space-y-6">
-              <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center shadow-inner">
-                  <svg className="w-10 h-10 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
-              </div>
-              <div>
-                  <h2 className="text-2xl font-bold text-gray-900">No Players Yet</h2>
-                  <p className="text-gray-500 max-w-sm mt-2">Analyze a video first to create your first player profile.</p>
-              </div>
-              <div className="flex gap-4">
-                <Button onClick={onBack}>Go to Analysis</Button>
-                {onAddPlayer && (
-                    <Button variant="secondary" onClick={() => setIsCreating(true)}>Add Manually</Button>
-                )}
-              </div>
-          </div>
-      );
-  }
-
   const handlePlayerClick = (player: Player) => {
       setSelectedPlayer(player);
       setSelectedAnalysis(null);
       setIsEditingName(false);
       setIsDetailViewActive(true); 
+      setActiveTab('details'); // Reset tab on new player
+      setIsChatOpen(false); // Reset chat on player switch
+  };
+
+  const handleAnalysisClick = (analysis: AnalysisData) => {
+      if (selectedAnalysis?.id === analysis.id) {
+          setSelectedAnalysis(null);
+      } else {
+          setSelectedAnalysis(analysis);
+          setIsChatOpen(true); // Auto open chat when analyzing a specific match
+          setActiveTab('chat'); // For mobile
+      }
   };
 
   const startEditing = () => {
@@ -78,19 +78,41 @@ export const PlayersView: React.FC<PlayersViewProps> = ({ players, onBack, onUpd
       }
   };
 
+  // If no players at all
+  if (players.length === 0 && !isCreating) {
+      return (
+          <div className="flex flex-col items-center justify-center h-full p-8 text-center space-y-6">
+              <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center shadow-inner">
+                  <svg className="w-10 h-10 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+              </div>
+              <div>
+                  <h2 className="text-2xl font-bold text-gray-900">No Players Yet</h2>
+                  <p className="text-gray-500 max-w-sm mt-2">Create your first player profile to start analyzing videos.</p>
+              </div>
+              <div className="flex gap-4">
+                {onAddPlayer && (
+                    <Button onClick={() => setIsCreating(true)}>Create Player</Button>
+                )}
+              </div>
+          </div>
+      );
+  }
+
   return (
     <div className="flex flex-col lg:flex-row h-full overflow-hidden bg-gray-50">
-      {/* Player List Sidebar */}
-      <div className={`w-full lg:w-80 bg-white border-r border-gray-100 flex flex-col shrink-0 ${isDetailViewActive ? 'hidden lg:flex' : 'flex h-full'}`}>
-          <div className="p-6 border-b border-gray-100 flex justify-between items-center">
+      
+      {/* 1. Player List Sidebar */}
+      {/* Hidden on smaller desktops if chat is open to prioritize chat content space */}
+      <div className={`w-full lg:w-80 bg-white border-r border-gray-100 flex flex-col shrink-0 ${isDetailViewActive ? 'hidden lg:flex' : 'flex h-full'} ${isChatOpen ? 'lg:hidden xl:flex' : ''}`}>
+          <div className="p-6 border-b border-gray-100 flex flex-col gap-4">
               <h2 className="text-xl font-bold text-gray-900">Roster</h2>
               {onAddPlayer && !isCreating && (
                   <button 
                     onClick={() => setIsCreating(true)}
-                    className="p-2 text-gray-400 hover:text-gray-900 hover:bg-gray-50 rounded-full transition-colors"
-                    title="Add Player"
+                    className="flex items-center justify-center gap-2 w-full py-2.5 px-4 bg-gray-900 text-white rounded-xl hover:bg-black transition-colors shadow-sm font-medium text-sm"
                   >
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+                      Add New Player
                   </button>
               )}
           </div>
@@ -137,189 +159,244 @@ export const PlayersView: React.FC<PlayersViewProps> = ({ players, onBack, onUpd
           </div>
       </div>
 
-      {/* Main Content */}
-      <div className={`flex-1 overflow-y-auto p-4 lg:p-10 ${!isDetailViewActive ? 'hidden lg:block' : 'block'}`}>
+      {/* 2. Main Content Wrapper */}
+      <div className={`flex-1 flex flex-col overflow-hidden relative ${!isDetailViewActive ? 'hidden lg:flex' : 'flex'}`}>
+          
           {selectedPlayer ? (
-              <div className="max-w-5xl mx-auto space-y-8">
-                  
-                  {/* Back Button for Mobile */}
-                  <button 
-                    onClick={() => setIsDetailViewActive(false)}
-                    className="lg:hidden flex items-center text-gray-500 hover:text-gray-900 mb-4 font-medium"
-                  >
-                      <svg className="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
-                      Back to Roster
-                  </button>
-
-                  {/* Header */}
-                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-                      <div className="flex-1 w-full md:w-auto">
-                        {isEditingName ? (
-                            <div className="flex items-center gap-2">
-                                <input 
-                                    type="text" 
-                                    value={editNameValue}
-                                    onChange={(e) => setEditNameValue(e.target.value)}
-                                    className="bg-white border border-gray-300 rounded-lg px-3 py-1 text-3xl font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 w-full max-w-md shadow-sm"
-                                    autoFocus
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter') saveName();
-                                        if (e.key === 'Escape') setIsEditingName(false);
-                                    }}
-                                />
-                                <button onClick={saveName} className="p-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100">
-                                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                                </button>
-                                <button onClick={() => setIsEditingName(false)} className="p-2 bg-gray-50 text-gray-500 rounded-lg hover:bg-gray-100">
-                                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                                </button>
-                            </div>
-                        ) : (
-                            <div className="flex items-center gap-4">
-                                <h1 className="text-4xl font-bold text-gray-900 tracking-tight">{selectedPlayer.name}</h1>
+            <div className="flex-1 flex overflow-hidden">
+                
+                {/* 2a. Player Details Column (Scrollable) */}
+                <div className={`flex-1 overflow-y-auto p-4 lg:p-10 ${activeTab === 'chat' ? 'hidden lg:block' : 'block'}`}>
+                  <div className="max-w-4xl mx-auto space-y-8 pb-20 md:pb-0">
+                      
+                      {/* Mobile Header & Tabs */}
+                      <div className="lg:hidden flex flex-col gap-4">
+                          <button 
+                            onClick={() => setIsDetailViewActive(false)}
+                            className="flex items-center text-gray-500 hover:text-gray-900 font-medium"
+                          >
+                              <svg className="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+                              Back
+                          </button>
+                          
+                          {/* Tabs */}
+                          <div className="flex bg-white p-1 rounded-xl border border-gray-200 xl:hidden">
                                 <button 
-                                  onClick={startEditing} 
-                                  title="Rename Player"
-                                  className="p-2 text-gray-400 hover:text-gray-900 hover:bg-white rounded-full transition-colors"
+                                    onClick={() => setActiveTab('details')}
+                                    className={`flex-1 py-2 text-sm font-bold rounded-lg transition-colors ${activeTab === 'details' ? 'bg-gray-900 text-white' : 'text-gray-500'}`}
                                 >
-                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                                    Details
                                 </button>
+                                <button 
+                                    onClick={() => setActiveTab('chat')}
+                                    className={`flex-1 py-2 text-sm font-bold rounded-lg transition-colors ${activeTab === 'chat' ? 'bg-gray-900 text-white' : 'text-gray-500'}`}
+                                >
+                                    AI Coach
+                                </button>
+                          </div>
+                      </div>
+
+                      {/* Detail Content Header */}
+                      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+                          <div className="flex-1 w-full md:w-auto">
+                            {isEditingName ? (
+                                <div className="flex items-center gap-2">
+                                    <input 
+                                        type="text" 
+                                        value={editNameValue}
+                                        onChange={(e) => setEditNameValue(e.target.value)}
+                                        className="bg-white border border-gray-300 rounded-lg px-3 py-1 text-3xl font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 w-full max-w-md shadow-sm"
+                                        autoFocus
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter') saveName();
+                                            if (e.key === 'Escape') setIsEditingName(false);
+                                        }}
+                                    />
+                                    <button onClick={saveName} className="p-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100">
+                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                    </button>
+                                    <button onClick={() => setIsEditingName(false)} className="p-2 bg-gray-50 text-gray-500 rounded-lg hover:bg-gray-100">
+                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="flex items-center gap-4">
+                                    <h1 className="text-4xl font-bold text-gray-900 tracking-tight">{selectedPlayer.name}</h1>
+                                    <button 
+                                      onClick={startEditing} 
+                                      title="Rename Player"
+                                      className="p-2 text-gray-400 hover:text-gray-900 hover:bg-white rounded-full transition-colors"
+                                    >
+                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                                    </button>
+                                </div>
+                            )}
+                            <div className="mt-3 flex flex-col gap-2">
+                                 <div className="inline-flex items-center">
+                                    <span className="bg-gray-900 text-white text-xs font-bold px-3 py-1 rounded-full">
+                                        {selectedPlayer.style}
+                                    </span>
+                                 </div>
+                                 {selectedPlayer.detailedStyleDescription && (
+                                     <p className="text-gray-500 text-sm border-l-2 border-green-500 pl-3 py-1">
+                                         {selectedPlayer.detailedStyleDescription}
+                                     </p>
+                                 )}
                             </div>
-                        )}
-                        <div className="mt-3 flex flex-col gap-2">
-                             <div className="inline-flex items-center">
-                                <span className="bg-gray-900 text-white text-xs font-bold px-3 py-1 rounded-full">
-                                    {selectedPlayer.style}
-                                </span>
+                          </div>
+                          
+                          <div className="flex flex-col items-end gap-2 shrink-0">
+                             <div className="flex gap-2">
+                                 {onSelectPlayer && (
+                                     <Button onClick={() => onSelectPlayer(selectedPlayer)} className="flex items-center gap-2">
+                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                                        Start Training Session
+                                     </Button>
+                                 )}
+                                 <Button 
+                                    variant="secondary" 
+                                    onClick={() => setIsChatOpen(!isChatOpen)} 
+                                    className={`hidden lg:flex items-center gap-2 ${isChatOpen ? 'bg-gray-100 text-gray-900' : ''}`}
+                                 >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>
+                                    {isChatOpen ? 'Hide Coach' : 'Ask AI Coach'}
+                                 </Button>
                              </div>
-                             {selectedPlayer.detailedStyleDescription && (
-                                 <p className="text-gray-500 text-sm border-l-2 border-green-500 pl-3 py-1">
-                                     {selectedPlayer.detailedStyleDescription}
-                                 </p>
-                             )}
-                        </div>
+                             <div className="text-xs font-medium text-gray-500 bg-white py-1.5 px-3 rounded-full border border-gray-200 shadow-sm">
+                                 Last Updated: {new Date(selectedPlayer.lastUpdated).toLocaleDateString()}
+                             </div>
+                          </div>
                       </div>
-                      <div className="text-xs font-medium text-gray-500 bg-white py-2 px-4 rounded-full border border-gray-200 shadow-sm shrink-0">
-                          Last Updated: {new Date(selectedPlayer.lastUpdated).toLocaleDateString()}
-                      </div>
-                  </div>
 
-                  {/* Overview Card */}
-                  <div className="bg-white p-8 rounded-[2rem] border border-gray-100 shadow-sm">
-                      <h3 className="text-xs uppercase tracking-wider text-gray-400 font-bold mb-4">Coach's Evaluation</h3>
-                      <p className="text-gray-700 leading-relaxed text-lg">{selectedPlayer.overview}</p>
-                  </div>
-
-                  {/* Stats Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* Overview Card */}
                       <div className="bg-white p-8 rounded-[2rem] border border-gray-100 shadow-sm">
-                          <h3 className="text-gray-900 font-bold mb-6 flex items-center gap-3 text-lg">
-                              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Core Strengths
-                          </h3>
-                          <ul className="space-y-4">
-                              {selectedPlayer.strengths.map((s, i) => (
-                                  <li key={i} className="text-gray-600 text-sm flex items-start gap-3">
-                                      <svg className="w-5 h-5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                                      {s}
-                                  </li>
-                              ))}
-                          </ul>
+                          <h3 className="text-xs uppercase tracking-wider text-gray-400 font-bold mb-4">Coach's Evaluation</h3>
+                          <p className="text-gray-700 leading-relaxed text-lg">{selectedPlayer.overview}</p>
                       </div>
-                      <div className="bg-white p-8 rounded-[2rem] border border-gray-100 shadow-sm">
-                          <h3 className="text-gray-900 font-bold mb-6 flex items-center gap-3 text-lg">
-                              <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Focus Areas
-                          </h3>
-                          <ul className="space-y-4">
-                              {selectedPlayer.weaknesses.map((w, i) => (
-                                  <li key={i} className="text-gray-600 text-sm flex items-start gap-3">
-                                      <svg className="w-5 h-5 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
-                                      {w}
-                                  </li>
-                              ))}
-                          </ul>
-                      </div>
-                  </div>
 
-                  {/* History Timeline */}
-                  <div>
-                      <h3 className="text-xl font-bold text-gray-900 mb-6">Match History</h3>
-                      <div className="space-y-4">
-                          {selectedPlayer.history.length === 0 ? (
-                               <p className="text-gray-500 italic">No sessions recorded yet.</p>
-                          ) : (
-                              selectedPlayer.history.slice().reverse().map((analysis) => (
-                              <div key={analysis.id} className="bg-white border border-gray-100 rounded-3xl overflow-hidden hover:shadow-md transition-shadow">
-                                  <div 
-                                    className="p-6 cursor-pointer flex justify-between items-center"
-                                    onClick={() => setSelectedAnalysis(selectedAnalysis?.id === analysis.id ? null : analysis)}
-                                  >
-                                      <div className="flex items-center gap-5">
-                                          <div className="p-3 bg-gray-50 rounded-2xl text-gray-400">
-                                              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                      {/* Stats Grid */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div className="bg-white p-8 rounded-[2rem] border border-gray-100 shadow-sm">
+                              <h3 className="text-gray-900 font-bold mb-6 flex items-center gap-3 text-lg">
+                                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Core Strengths
+                              </h3>
+                              <ul className="space-y-4">
+                                  {selectedPlayer.strengths.map((s, i) => (
+                                      <li key={i} className="text-gray-600 text-sm flex items-start gap-3">
+                                          <svg className="w-5 h-5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                          {s}
+                                      </li>
+                                  ))}
+                              </ul>
+                          </div>
+                          <div className="bg-white p-8 rounded-[2rem] border border-gray-100 shadow-sm">
+                              <h3 className="text-gray-900 font-bold mb-6 flex items-center gap-3 text-lg">
+                                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Focus Areas
+                              </h3>
+                              <ul className="space-y-4">
+                                  {selectedPlayer.weaknesses.map((w, i) => (
+                                      <li key={i} className="text-gray-600 text-sm flex items-start gap-3">
+                                          <svg className="w-5 h-5 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                                          {w}
+                                      </li>
+                                  ))}
+                              </ul>
+                          </div>
+                      </div>
+
+                      {/* History Timeline */}
+                      <div>
+                          <h3 className="text-xl font-bold text-gray-900 mb-6">Match History</h3>
+                          <div className="space-y-4">
+                              {selectedPlayer.history.length === 0 ? (
+                                   <p className="text-gray-500 italic">No sessions recorded yet.</p>
+                              ) : (
+                                  selectedPlayer.history.slice().reverse().map((analysis) => (
+                                  <div key={analysis.id} className={`bg-white border rounded-3xl overflow-hidden hover:shadow-md transition-all ${selectedAnalysis?.id === analysis.id ? 'border-gray-900 ring-1 ring-gray-900 shadow-md' : 'border-gray-100'}`}>
+                                      <div 
+                                        className="p-6 cursor-pointer flex justify-between items-center"
+                                        onClick={() => handleAnalysisClick(analysis)}
+                                      >
+                                          <div className="flex items-center gap-5">
+                                              <div className="p-3 bg-gray-50 rounded-2xl text-gray-400">
+                                                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                              </div>
+                                              <div>
+                                                  <p className="font-bold text-gray-900">Analysis Session</p>
+                                                  <p className="text-xs text-gray-400">{new Date(analysis.timestamp).toLocaleString()}</p>
+                                              </div>
                                           </div>
-                                          <div>
-                                              <p className="font-bold text-gray-900">Analysis Session</p>
-                                              <p className="text-xs text-gray-400">{new Date(analysis.timestamp).toLocaleString()}</p>
+                                          <div className={`transition-transform duration-200 text-gray-400 ${selectedAnalysis?.id === analysis.id ? 'rotate-180 text-gray-900' : ''}`}>
+                                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                                           </div>
                                       </div>
-                                      <div className={`transition-transform duration-200 text-gray-400 ${selectedAnalysis?.id === analysis.id ? 'rotate-180' : ''}`}>
-                                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
-                                      </div>
-                                  </div>
-                                  
-                                  {/* Expanded Analysis Details */}
-                                  {selectedAnalysis?.id === analysis.id && (
-                                      <div className="px-6 pb-6 pt-0 border-t border-gray-100 bg-gray-50/50">
-                                          <div className="mt-6 space-y-4">
-                                              <p className="text-sm text-gray-600 italic leading-relaxed">"{analysis.summary}"</p>
-                                              
-                                              {/* Detailed Stats in History */}
-                                              {(analysis.forehandTechnique || analysis.matchTactics) && (
-                                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                                                      {analysis.forehandTechnique && (
-                                                          <div className="bg-white p-4 rounded-xl border border-gray-100">
-                                                              <h5 className="text-xs font-bold text-gray-900 uppercase mb-2">Forehand</h5>
-                                                              <p className="text-xs text-gray-600 leading-relaxed">{analysis.forehandTechnique}</p>
-                                                          </div>
-                                                      )}
-                                                      {analysis.backhandTechnique && (
-                                                          <div className="bg-white p-4 rounded-xl border border-gray-100">
-                                                              <h5 className="text-xs font-bold text-gray-900 uppercase mb-2">Backhand</h5>
-                                                              <p className="text-xs text-gray-600 leading-relaxed">{analysis.backhandTechnique}</p>
-                                                          </div>
-                                                      )}
-                                                       {analysis.matchTactics && (
-                                                          <div className="bg-white p-4 rounded-xl border border-gray-100">
-                                                              <h5 className="text-xs font-bold text-gray-900 uppercase mb-2">Tactics</h5>
-                                                              <p className="text-xs text-gray-600 leading-relaxed">{analysis.matchTactics}</p>
-                                                          </div>
-                                                      )}
-                                                  </div>
-                                              )}
+                                      
+                                      {/* Expanded Analysis Details */}
+                                      {selectedAnalysis?.id === analysis.id && (
+                                          <div className="px-6 pb-6 pt-0 border-t border-gray-100 bg-gray-50/50">
+                                              <div className="mt-6 space-y-4">
+                                                  <p className="text-sm text-gray-600 italic leading-relaxed">"{analysis.summary}"</p>
+                                                  
+                                                  {/* Detailed Stats in History */}
+                                                  {(analysis.forehandTechnique || analysis.matchTactics) && (
+                                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                                                          {analysis.forehandTechnique && (
+                                                              <div className="bg-white p-4 rounded-xl border border-gray-100">
+                                                                  <h5 className="text-xs font-bold text-gray-900 uppercase mb-2">Forehand</h5>
+                                                                  <p className="text-xs text-gray-600 leading-relaxed">{analysis.forehandTechnique}</p>
+                                                              </div>
+                                                          )}
+                                                          {analysis.backhandTechnique && (
+                                                              <div className="bg-white p-4 rounded-xl border border-gray-100">
+                                                                  <h5 className="text-xs font-bold text-gray-900 uppercase mb-2">Backhand</h5>
+                                                                  <p className="text-xs text-gray-600 leading-relaxed">{analysis.backhandTechnique}</p>
+                                                              </div>
+                                                          )}
+                                                           {analysis.matchTactics && (
+                                                              <div className="bg-white p-4 rounded-xl border border-gray-100">
+                                                                  <h5 className="text-xs font-bold text-gray-900 uppercase mb-2">Tactics</h5>
+                                                                  <p className="text-xs text-gray-600 leading-relaxed">{analysis.matchTactics}</p>
+                                                              </div>
+                                                          )}
+                                                      </div>
+                                                  )}
 
-                                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
-                                                  <div className="bg-white p-4 rounded-xl border border-gray-100">
-                                                      <h4 className="text-xs font-bold text-emerald-600 uppercase mb-3">Session Tips</h4>
-                                                      <ul className="space-y-2">
-                                                          {analysis.coachingTips.map((tip, idx) => (
-                                                              <li key={idx} className="text-xs text-gray-600 flex items-start gap-2">
-                                                                  <span className="w-1 h-1 rounded-full bg-emerald-500 mt-1.5 shrink-0"></span>
-                                                                  {tip}
-                                                              </li>
-                                                          ))}
-                                                      </ul>
+                                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
+                                                      <div className="bg-white p-4 rounded-xl border border-gray-100">
+                                                          <h4 className="text-xs font-bold text-emerald-600 uppercase mb-3">Session Tips</h4>
+                                                          <ul className="space-y-2">
+                                                              {analysis.coachingTips.map((tip, idx) => (
+                                                                  <li key={idx} className="text-xs text-gray-600 flex items-start gap-2">
+                                                                      <span className="w-1 h-1 rounded-full bg-emerald-500 mt-1.5 shrink-0"></span>
+                                                                      {tip}
+                                                                  </li>
+                                                              ))}
+                                                          </ul>
+                                                      </div>
                                                   </div>
                                               </div>
                                           </div>
-                                      </div>
-                                  )}
-                              </div>
-                              ))
-                          )}
+                                      )}
+                                  </div>
+                                  ))
+                              )}
+                          </div>
                       </div>
-                  </div>
 
-              </div>
+                  </div>
+                </div>
+
+                {/* 2b. Chat Sidebar (Desktop or Mobile Tab) */}
+                <div className={`border-l border-gray-200 bg-white flex-col ${activeTab === 'chat' ? 'flex w-full' : 'hidden'} ${isChatOpen ? 'lg:flex lg:w-[400px]' : ''}`}>
+                     <div className="flex-1 overflow-hidden p-4">
+                        <ChatCoach 
+                            analysisContext={selectedAnalysis} 
+                            playerContext={selectedPlayer}
+                        />
+                     </div>
+                </div>
+
+            </div>
           ) : (
              // No player selected but list is not empty
              <div className="flex flex-col items-center justify-center h-full text-center text-gray-400">
