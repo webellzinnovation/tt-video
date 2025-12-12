@@ -2,7 +2,9 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { AnalysisData, Player } from "../types";
 
 // Initialize client strictly with environment variable as per guidelines
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Safely access process.env to prevent runtime crashes in Vite/browser environments where process is undefined
+const apiKey = (typeof process !== 'undefined' && process.env) ? process.env.API_KEY : undefined;
+const ai = new GoogleGenAI({ apiKey: apiKey });
 
 // System instruction for the coach persona
 const COACH_SYSTEM_INSTRUCTION = `You are SmashAI, a world-class expert table tennis coach with deep knowledge of biomechanics and professional technique (Chinese and European styles). 

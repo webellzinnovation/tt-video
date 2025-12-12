@@ -9,8 +9,16 @@ interface SettingsModalProps {
 export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
+  // Safe check for process.env availability
+  let hasApiKey = false;
+  try {
+     if (typeof process !== 'undefined' && process.env && process.env.API_KEY) {
+         hasApiKey = true;
+     }
+  } catch(e) {}
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4">
       <div className="bg-white rounded-[2rem] p-8 w-full max-w-md shadow-2xl relative animate-fade-in-up border border-gray-100">
         <button 
           onClick={onClose}
@@ -25,8 +33,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
         <p className="text-gray-500 mb-8">Application configuration.</p>
 
         <div className="space-y-6">
-          <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 text-sm text-gray-600">
-             Settings are configured via environment variables.
+          <div className={`p-4 rounded-xl border flex items-center justify-between ${hasApiKey ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
+             <div className="flex items-center gap-3">
+                <div className={`w-2 h-2 rounded-full ${hasApiKey ? 'bg-green-500' : 'bg-red-500'} animate-pulse`}></div>
+                <span className="font-medium">API Key Status</span>
+             </div>
+             <span className="text-xs font-bold uppercase tracking-wider">{hasApiKey ? 'Connected' : 'Missing'}</span>
+          </div>
+
+          <div className="text-xs text-gray-500 leading-relaxed">
+             This application uses the Gemini API. The API Key is loaded from the environment variables (<code>process.env.API_KEY</code>). 
+             <br/><br/>
+             If the status is <strong>Missing</strong>, please ensure your deployment configuration includes the <code>API_KEY</code> environment variable.
           </div>
         </div>
 
