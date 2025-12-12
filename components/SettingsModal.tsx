@@ -12,7 +12,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
   // Safe check for process.env availability
   let hasApiKey = false;
   try {
-     if (typeof process !== 'undefined' && process.env && process.env.API_KEY) {
+     if (typeof process !== 'undefined' && process.env && process.env.API_KEY && process.env.API_KEY !== 'MISSING_API_KEY_PLACEHOLDER') {
          hasApiKey = true;
      }
   } catch(e) {}
@@ -44,7 +44,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
           <div className="text-xs text-gray-500 leading-relaxed">
              This application uses the Gemini API. The API Key is loaded from the environment variables (<code>process.env.API_KEY</code>). 
              <br/><br/>
-             If the status is <strong>Missing</strong>, please ensure your deployment configuration includes the <code>API_KEY</code> environment variable.
+             If the status is <strong>Missing</strong>, please ensure your Vercel/Deployment configuration includes the <code>API_KEY</code> environment variable.
           </div>
         </div>
 

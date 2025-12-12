@@ -1,10 +1,29 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { AnalysisData, Player } from "../types";
 
-// Initialize client strictly with environment variable as per guidelines
-// Safely access process.env to prevent runtime crashes in Vite/browser environments where process is undefined
-const apiKey = (typeof process !== 'undefined' && process.env) ? process.env.API_KEY : undefined;
+// Initialize client strictly with environment variable as per guidelines.
+// CRITICAL FIX: Use a placeholder string if process.env.API_KEY is undefined.
+// Passing 'undefined' to the GoogleGenAI constructor throws an error immediately, causing the app to crash (White Screen) on Vercel if env vars are missing.
+const getApiKey = () => {
+  try {
+    if (typeof process !== 'undefined' && process.env && process.env.API_KEY) {
+      return process.env.API_KEY;
+    }
+  } catch (e) {
+    // Ignore error if process is not defined
+  }
+  return 'MISSING_API_KEY_PLACEHOLDER'; 
+};
+
+const apiKey = getApiKey();
 const ai = new GoogleGenAI({ apiKey: apiKey });
+
+// Helper to check if key is valid before making calls
+const validateApiKey = () => {
+  if (!apiKey || apiKey === 'MISSING_API_KEY_PLACEHOLDER') {
+    throw new Error("API Key is missing. Please check your application settings.");
+  }
+};
 
 // System instruction for the coach persona
 const COACH_SYSTEM_INSTRUCTION = `You are SmashAI, a world-class expert table tennis coach with deep knowledge of biomechanics and professional technique (Chinese and European styles). 
@@ -42,6 +61,7 @@ async function retryOperation<T>(operation: () => Promise<T>, retries = 3, initi
 }
 
 export const analyzeVideoFrames = async (base64Frames: string[], playerDescription?: string): Promise<AnalysisData> => {
+  validateApiKey(); // Ensure we don't waste a call if key is missing
   return retryOperation(async () => {
     try {
       const model = "gemini-2.5-flash"; // Optimized for free tier and video analysis
@@ -126,6 +146,7 @@ export const analyzeVideoFrames = async (base64Frames: string[], playerDescripti
 };
 
 export const synthesizePlayerProfile = async (currentProfile: Player | null, newAnalysis: AnalysisData): Promise<Omit<Player, 'id' | 'history' | 'lastUpdated'>> => {
+    validateApiKey();
     return retryOperation(async () => {
       const model = "gemini-2.5-flash"; // Optimized for speed and cost
       
@@ -181,6 +202,7 @@ export const synthesizePlayerProfile = async (currentProfile: Player | null, new
 };
 
 export const createChatSession = () => {
+  validateApiKey();
   return ai.chats.create({
     model: 'gemini-2.5-flash', // Fast and responsive chat
     config: {
