@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from "@google/genai";
-import { AnalysisData, Player } from "../types";
+import { AnalysisData, Player, Opponent } from "../types";
 
 // Initialize client strictly with environment variable as per guidelines.
 // CRITICAL FIX: Use a placeholder string if process.env.API_KEY is undefined.
@@ -45,6 +45,21 @@ FORMATTING RULES:
 - Use clear Markdown formatting.
 - Use **bold** for key concepts.
 - Provide actionable corrections.`;
+
+// System instruction for the SCOUT persona
+const SCOUT_SYSTEM_INSTRUCTION = `You are a Tactical Scout for a professional table tennis team. Your job is to dismantle the opponent's game.
+DO NOT act like a coach trying to improve them. You are finding cracks in their armor.
+Your analysis must be RUTHLESS, PRECISE, and STRATEGIC.
+
+Focus on:
+1. **Critical Failure Points**: Where does their technique break down under pressure?
+2. **Predictable Habits**: Where do they instinctively return the ball? What serve do they use on game point?
+3. **Exploitation Strategies**: Exactly what shot sequence will win the point against them?
+
+Output Style:
+- Use bullet points for rapid readability.
+- Be direct: "Weakness: Slow pivot" instead of "They seem to have a slow pivot".
+- Focus on "If X, then Y" scenarios.`;
 
 // Helper for exponential backoff
 async function retryOperation<T>(operation: () => Promise<T>, retries = 3, initialDelay = 2000): Promise<T> {
@@ -153,6 +168,81 @@ export const analyzeVideoFrames = async (base64Frames: string[], playerDescripti
   });
 };
 
+export const analyzeOpponentFrames = async (base64Frames: string[], opponentDescription?: string): Promise<AnalysisData> => {
+    validateApiKey();
+    return retryOperation(async () => {
+      const model = "gemini-2.5-flash";
+      
+      const promptText = `Analyze this opponent for a COMPETITIVE SCOUTING REPORT.
+      ${opponentDescription ? `Focus on the opponent: "${opponentDescription}".` : 'Identify the opponent (usually the far player or the one being analyzed).'}
+      
+      OBJECTIVE: Find the quickest path to victory against this player.
+      
+      1. **Weapons Assessment (Strengths)**: What is their 'kill shot'? What must we avoid giving them? (e.g., "Devastating forehand loop against long backspin").
+      2. **Vulnerability Assessment (Weaknesses)**: Where is the open door? (e.g., "Middle-transition point is slow", "Cannot open up against heavy backspin on BH").
+      3. **Strategic Gameplan**: 
+         - Serve Strategy: Where to serve?
+         - 3rd Ball Attack: What pattern to look for?
+         - Rally Tactics: Where to place the ball to force an error?
+      
+      Output JSON mapping instructions:
+      - 'summary': High-level threat assessment and primary way to beat them.
+      - 'strengths': Detailed list of their most dangerous shots.
+      - 'weaknesses': Detailed list of their technical or physical gaps.
+      - 'coachingTips': Step-by-step gameplan (e.g. "1. Serve short underspin to FH. 2. Wait for push. 3. Loop wide to BH").
+      - 'forehandTechnique': Analyze their FH Vulnerabilities specifically.
+      - 'backhandTechnique': Analyze their BH Vulnerabilities specifically.
+      - 'serviceReturn': Their service patterns and return weaknesses.
+      - 'matchTactics': Their predictable tactical habits.
+      `;
+
+      const parts: any[] = [{ text: promptText }];
+      base64Frames.forEach(frame => {
+        parts.push({
+          inlineData: { mimeType: 'image/jpeg', data: frame.split(',')[1] }
+        });
+      });
+
+      const response = await ai.models.generateContent({
+        model: model,
+        contents: { parts },
+        config: {
+          systemInstruction: SCOUT_SYSTEM_INSTRUCTION,
+          responseMimeType: "application/json",
+          // We reuse the AnalysisData schema for compatibility, but the content will be scouting-focused
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              summary: { type: Type.STRING, description: "Scouting Summary: Threat level and winning strategy" },
+              playerStyle: { type: Type.STRING, description: "Opponent Style (e.g. 2-Wing Looper)" },
+              suggestedName: { type: Type.STRING },
+              strengths: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Weapons to avoid (Deep analysis)" },
+              weaknesses: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Exploitable gaps (Deep analysis)" },
+              coachingTips: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Step-by-step Gameplan" },
+              forehandTechnique: { type: Type.STRING, description: "Forehand Side Analysis: Threats & Gaps" },
+              backhandTechnique: { type: Type.STRING, description: "Backhand Side Analysis: Threats & Gaps" },
+              footwork: { type: Type.STRING, description: "Movement Exploits" },
+              serviceReturn: { type: Type.STRING, description: "Serve patterns and return tendencies" },
+              matchTactics: { type: Type.STRING, description: "Their habits and patterns" },
+              stancePosturing: { type: Type.STRING }
+            },
+            required: ["summary", "playerStyle", "strengths", "weaknesses", "coachingTips", "serviceReturn", "matchTactics"]
+          }
+        }
+      });
+
+      if (response.text) {
+        const result = JSON.parse(response.text);
+        return {
+            ...result,
+            id: crypto.randomUUID(),
+            timestamp: Date.now()
+        } as AnalysisData;
+      }
+      throw new Error("No text response from model");
+    });
+};
+
 export const synthesizePlayerProfile = async (currentProfile: Player | null, newAnalysis: AnalysisData): Promise<Omit<Player, 'id' | 'history' | 'lastUpdated'>> => {
     validateApiKey();
     return retryOperation(async () => {
@@ -206,6 +296,63 @@ export const synthesizePlayerProfile = async (currentProfile: Player | null, new
           return JSON.parse(response.text);
       }
       throw new Error("Failed to synthesize profile");
+    });
+};
+
+export const synthesizeOpponentProfile = async (currentProfile: Opponent | null, newAnalysis: AnalysisData): Promise<Omit<Opponent, 'id' | 'history' | 'lastUpdated'>> => {
+    validateApiKey();
+    return retryOperation(async () => {
+      const model = "gemini-2.5-flash";
+      
+      const prompt = `
+      You are updating a SCOUTING DOSSIER for a tournament opponent.
+      
+      Current Report: ${currentProfile ? currentProfile.scoutingReport : "New Opponent"}
+      Known Weapons: ${currentProfile ? currentProfile.keyStrengths.join(", ") : "None"}
+      Known Weaknesses: ${currentProfile ? currentProfile.exploitableWeaknesses.join(", ") : "None"}
+      
+      New Scout Data:
+      Summary: ${newAnalysis.summary}
+      Gameplan Tips: ${newAnalysis.coachingTips.join(", ")}
+      Serve/Return Analysis: ${newAnalysis.serviceReturn}
+      Tactics: ${newAnalysis.matchTactics}
+      Weapons Observed: ${newAnalysis.strengths.join(", ")}
+      Weaknesses Observed: ${newAnalysis.weaknesses.join(", ")}
+
+      Task:
+      1. Create a "Scouting Report" summary (Dossier style). Focus on Threat Level and Winning Strategy.
+      2. Refine "Key Strengths" (The most dangerous shots).
+      3. Refine "Exploitable Weaknesses" (The specific gaps to target).
+      4. Update Style info.
+      
+      Return JSON.
+      `;
+
+      const response = await ai.models.generateContent({
+          model: model,
+          contents: { parts: [{ text: prompt }] },
+          config: {
+              systemInstruction: SCOUT_SYSTEM_INSTRUCTION,
+              responseMimeType: "application/json",
+              responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                      name: { type: Type.STRING },
+                      style: { type: Type.STRING },
+                      detailedStyleDescription: { type: Type.STRING },
+                      scoutingReport: { type: Type.STRING },
+                      keyStrengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      exploitableWeaknesses: { type: Type.ARRAY, items: { type: Type.STRING } }
+                  },
+                  required: ["style", "detailedStyleDescription", "scoutingReport", "keyStrengths", "exploitableWeaknesses"]
+              }
+          }
+      });
+
+      if (response.text) {
+          return JSON.parse(response.text);
+      }
+      throw new Error("Failed to synthesize opponent profile");
     });
 };
 

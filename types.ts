@@ -35,6 +35,18 @@ export interface Player {
   lastUpdated: number;
 }
 
+export interface Opponent {
+  id: string;
+  name: string;
+  style: string;
+  detailedStyleDescription: string;
+  scoutingReport: string; // "How to beat this player"
+  keyStrengths: string[]; // Things to watch out for
+  exploitableWeaknesses: string[]; // Things to attack
+  history: AnalysisData[]; // Matches analyzed against them
+  lastUpdated: number;
+}
+
 export enum AppState {
   IDLE = 'IDLE',
   ANALYZING = 'ANALYZING',
@@ -44,5 +56,6 @@ export enum AppState {
 
 export enum ViewMode {
   ANALYSIS = 'ANALYSIS',
-  PLAYERS = 'PLAYERS'
+  PLAYERS = 'PLAYERS',
+  OPPONENTS = 'OPPONENTS'
 }
