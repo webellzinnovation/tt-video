@@ -18,14 +18,7 @@ const extractFrames = async (videoFile: File, numFrames: number = 10): Promise<s
 
     if (!context) return reject(new Error('Canvas context not found'));
 
-    video.src = url;
-    video.muted = true;
-    video.playsInline = true;
-    // CRITICAL FIX: Do NOT set crossOrigin for local blob URLs. 
-    // Setting it to 'anonymous' for local files often causes a "SecurityError: The operation is insecure" (Permission denied) 
-    // when calling ctx.drawImage().
-    // video.crossOrigin = 'anonymous'; 
-
+    // 1. Setup event handlers BEFORE setting src to avoid race conditions
     video.onloadedmetadata = async () => {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
@@ -35,9 +28,16 @@ const extractFrames = async (videoFile: File, numFrames: number = 10): Promise<s
       try {
         for (let i = 1; i <= numFrames; i++) {
           video.currentTime = interval * i;
+          
+          // Wrap seek in a promise with a safety timeout
           await new Promise<void>((res) => {
+             let resolved = false;
+             
              const onSeek = () => {
+                if (resolved) return;
+                resolved = true;
                 video.removeEventListener('seeked', onSeek);
+                
                 const maxDim = 640;
                 let w = video.videoWidth;
                 let h = video.videoHeight;
@@ -53,17 +53,37 @@ const extractFrames = async (videoFile: File, numFrames: number = 10): Promise<s
                 frames.push(canvas.toDataURL('image/jpeg', 0.7)); 
                 res();
              };
+             
              video.addEventListener('seeked', onSeek);
+             
+             // Safety timeout in case seek hangs (prevents infinite loading)
+             setTimeout(() => {
+                 if (!resolved) {
+                     console.warn("Frame extraction seek timeout - skipping frame wait");
+                     onSeek(); // Try to capture anyway
+                 }
+             }, 1500);
           });
         }
         URL.revokeObjectURL(url);
         resolve(frames);
       } catch (e) {
+        URL.revokeObjectURL(url);
         reject(e);
       }
     };
     
-    video.onerror = (e) => reject(new Error("Video loading error"));
+    video.onerror = (e) => {
+        URL.revokeObjectURL(url);
+        reject(new Error("Video loading error"));
+    };
+
+    // 2. Configure video properties
+    video.muted = true;
+    video.playsInline = true;
+    
+    // 3. Set source last
+    video.src = url;
   });
 };
 
@@ -638,6 +658,17 @@ const App: React.FC = () => {
 
                 <div className="flex-1 overflow-y-auto p-4 lg:p-10">
                     <div className="flex flex-col h-full">
+
+                        {/* Error Banner */}
+                        {errorMessage && (
+                            <div className="mb-6 bg-red-50 border border-red-200 rounded-xl p-4 flex items-center gap-3 text-red-800 animate-fade-in-up">
+                                <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                <p className="text-sm font-medium">{errorMessage}</p>
+                                <button onClick={() => setErrorMessage(null)} className="ml-auto text-red-500 hover:text-red-700">
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                                </button>
+                            </div>
+                        )}
 
                         <div className="grid grid-cols-1 gap-8 h-full min-h-[500px]">
                             {/* Video & Analysis (Full Width) */}
