@@ -5,6 +5,7 @@ import { AnalysisData, Player } from "../types";
 // CRITICAL FIX: Use a placeholder string if process.env.API_KEY is undefined.
 // Passing 'undefined' to the GoogleGenAI constructor throws an error immediately, causing the app to crash (White Screen) on Vercel if env vars are missing.
 const getApiKey = () => {
+  // 1. Check Environment Variable first (Preferred)
   try {
     if (typeof process !== 'undefined' && process.env && process.env.API_KEY) {
       return process.env.API_KEY;
@@ -12,6 +13,13 @@ const getApiKey = () => {
   } catch (e) {
     // Ignore error if process is not defined
   }
+
+  // 2. Check Local Storage (Fallback for users who enter key in Settings)
+  try {
+    const localKey = localStorage.getItem('custom_gemini_api_key');
+    if (localKey) return localKey;
+  } catch (e) {}
+
   return 'MISSING_API_KEY_PLACEHOLDER'; 
 };
 

@@ -352,13 +352,13 @@ const App: React.FC = () => {
 
   if (viewMode === ViewMode.PLAYERS) {
       return (
-          <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col md:flex-row overflow-hidden font-sans">
+          <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col md:flex-row overflow-hidden font-sans relative">
                {/* Sidebar - Desktop Only */}
                <aside className="hidden md:flex w-20 lg:w-72 bg-white border-r border-gray-100 flex-col items-center lg:items-start p-6 shrink-0 z-20 h-screen shadow-sm">
                     <div className="flex items-center gap-3 mb-12 cursor-pointer" onClick={() => setViewMode(ViewMode.ANALYSIS)}>
                         <div className="w-10 h-10 bg-gray-900 rounded-xl flex items-center justify-center shadow-lg">
                             <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>
+                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8-8 8z"/>
                                 <circle cx="12" cy="12" r="3"/>
                             </svg>
                         </div>
@@ -402,10 +402,8 @@ const App: React.FC = () => {
                     onUpdatePlayer={handleUpdatePlayer}
                     onAddPlayer={handleAddPlayer}
                     onSelectPlayer={handleSelectPlayerForTraining}
+                    onOpenSettings={() => setIsSettingsOpen(true)}
                 />
-                
-                {/* Settings Modal - Rendered here to cover everything */}
-                <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
               </main>
 
              {/* Mobile Bottom Nav */}
@@ -419,12 +417,16 @@ const App: React.FC = () => {
                     <span className="text-[10px] mt-1 font-medium">Players</span>
                 </button>
             </div>
+            
+            {/* Settings Modal - Moved to root level */}
+            <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
           </div>
       );
   }
 
+  // DEFAULT VIEW: ANALYSIS / TRAINING
   return (
-          <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col md:flex-row overflow-hidden font-sans">
+          <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col md:flex-row overflow-hidden font-sans relative">
                
                {/* Add Player Modal */}
                {isCreatingPlayer && (
@@ -452,7 +454,7 @@ const App: React.FC = () => {
                     <div className="flex items-center gap-3 mb-12 cursor-pointer" onClick={() => setViewMode(ViewMode.ANALYSIS)}>
                         <div className="w-10 h-10 bg-gray-900 rounded-xl flex items-center justify-center shadow-lg">
                             <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>
+                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8-8 8z"/>
                                 <circle cx="12" cy="12" r="3"/>
                             </svg>
                         </div>
@@ -845,11 +847,14 @@ const App: React.FC = () => {
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
                 <span className="text-[10px] mt-1 font-medium">Training</span>
             </button>
-            <button onClick={() => setViewMode(ViewMode.PLAYERS)} className={`flex flex-col items-center p-2 ${viewMode === ViewMode.PLAYERS ? 'text-gray-900' : 'text-gray-900'}`}>
+            <button onClick={() => setViewMode(ViewMode.PLAYERS)} className={`flex flex-col items-center p-2 ${viewMode === ViewMode.PLAYERS ? 'text-gray-900' : 'text-gray-400'}`}>
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 <span className="text-[10px] mt-1 font-medium">Players</span>
             </button>
         </div>
+
+        {/* Settings Modal - Moved to root level */}
+        <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
       </main>
     </div>
   );
