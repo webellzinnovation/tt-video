@@ -111,6 +111,9 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
   // Track context ID to detect switches
   const contextId = playerContext ? `player-${playerContext.id}` : (opponentContext ? `opponent-${opponentContext.id}` : 'general');
   const lastContextId = useRef<string>(contextId);
+  
+  // Track data timestamp to detect content updates (e.g. new analysis added) without churn on every chat message
+  const lastDataTimestamp = useRef<number>(playerContext?.lastUpdated || opponentContext?.lastUpdated || 0);
 
   // Helper to generate the data-rich context prompt for the system instruction
   const getContextSystemPrompt = () => {
@@ -172,7 +175,13 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
     // Determine if we need to completely reset the chat session
     const isSwitching = lastContextId.current !== contextId;
     
-    if (isSwitching || !chatSessionRef.current) {
+    // Check if underlying data has changed (e.g. new analysis added), requiring a system prompt update
+    const currentDataTimestamp = playerContext?.lastUpdated || opponentContext?.lastUpdated || 0;
+    const dataChanged = lastDataTimestamp.current !== currentDataTimestamp;
+    
+    // We ONLY recreate the session if context switches OR data structure changes.
+    // We do NOT recreate if only savedHistory changes (because we appended a message).
+    if (isSwitching || !chatSessionRef.current || dataChanged) {
         // Initialize with saved history
         const initialMessages = savedHistory.length > 0 ? savedHistory : [
             {
@@ -190,28 +199,16 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
         // Update local state to match history immediately to avoid flicker
         setMessages(initialMessages);
         
-        // Re-create the Gemini session with the full history AND the injected system context
-        // This avoids the need for a separate 'sendMessage' call, preventing the 429 error on context switch.
         const systemPrompt = getContextSystemPrompt();
         chatSessionRef.current = createChatSession(initialMessages, systemPrompt);
         
         lastContextId.current = contextId;
+        lastDataTimestamp.current = currentDataTimestamp;
     }
-  }, [contextId, savedHistory, playerContext, opponentContext]);
-
-  // Handle Analysis specific context injection (doesn't reset chat, just adds info)
-  // This is rare/manual so we can keep it as a sendMessage or just let the user ask about it.
-  // To avoid 429s here, we only do this if the user actually asks or we just rely on the system prompt having history.
-  // For now, we will REMOVE the automatic injection of specific analysis data on click to prevent 429s.
-  // The system prompt now contains the summary of histories, which should be sufficient for general queries.
-  // If we really need deep context on a specific analysis, we should append it to the NEXT user message.
-  
-  /* 
-  // REMOVED TO PREVENT 429 QUOTA ERRORS
-  useEffect(() => {
-      if (analysisContext && chatSessionRef.current) { ... }
-  }, [analysisContext]);
-  */
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contextId, playerContext?.lastUpdated, opponentContext?.lastUpdated]); 
+  // NOTE: 'savedHistory' is INTENTIONALLY excluded from deps to prevent recreating session on every user message.
+  // The 'savedHistory' is accessed via closure during initialization, which is correct.
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -241,7 +238,6 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
 
     try {
       // If there is a specific analysis context selected, we prepend it to the message invisibly
-      // This ensures the model knows EXACTLY what we are talking about without an extra API turn.
       let messageToSend = userMsg.text;
       if (analysisContext) {
           messageToSend = `[CONTEXT: User is looking at a specific analysis from ${new Date(analysisContext.timestamp).toLocaleDateString()}. 
@@ -250,7 +246,21 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
           Tactics: ${analysisContext.matchTactics}] \n\n User Question: ${userMsg.text}`;
       }
 
-      const response = await chatSessionRef.current.sendMessage({ message: messageToSend });
+      // Retry Logic for Chat
+      const sendWithRetry = async (text: string, retries = 3, delay = 1000): Promise<any> => {
+        try {
+            return await chatSessionRef.current!.sendMessage({ message: text });
+        } catch (err: any) {
+            if (retries > 0 && (err.status === 429 || err.message?.includes('429') || err.status === 503)) {
+                console.warn(`Rate limit hit. Retrying in ${delay}ms...`);
+                await new Promise(res => setTimeout(res, delay));
+                return sendWithRetry(text, retries - 1, delay * 2);
+            }
+            throw err;
+        }
+      };
+
+      const response = await sendWithRetry(messageToSend);
       const text = response.text || "I'm having trouble connecting to the server. Try again?";
       
       const botMsg: ChatMessage = {
@@ -262,7 +272,7 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
       
       const updatedMessages = [...newMessages, botMsg];
       setMessages(updatedMessages);
-      if (onSave) onSave(updatedMessages); // Persist response
+      if (onSave) onSave(updatedMessages);
 
     } catch (error: any) {
       console.error("Chat error", error);
@@ -270,7 +280,7 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
       if (error.message?.includes('API key') || error.message?.includes('400') || error.toString().includes('API key')) {
           errorMessage = "Connection failed. Please check if your API Key is missing in Settings.";
       } else if (error.status === 429 || error.message?.includes('429')) {
-          errorMessage = "I'm thinking too hard (Rate Limit Exceeded). Please wait a moment before asking again.";
+          errorMessage = "I'm analyzing too much data at once! (Rate Limit Exceeded). Please wait 30 seconds and try again.";
       }
 
       const errorMsg: ChatMessage = {
