@@ -1,7 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Opponent, AnalysisData } from '../types';
 import { Button } from './Button';
-import { ChatCoach } from './ChatCoach';
 
 interface OpponentsViewProps {
   opponents: Opponent[];
@@ -15,15 +14,12 @@ interface OpponentsViewProps {
 
 export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack, onUpdateOpponent, onAddOpponent, onUploadVideo, onRecordVideo, onOpenSettings }) => {
   const [selectedOpponent, setSelectedOpponent] = useState<Opponent | null>(opponents.length > 0 ? opponents[0] : null);
-  const [selectedAnalysis, setSelectedAnalysis] = useState<AnalysisData | null>(null);
   
   // File Input Ref
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Mobile detail view state
   const [isDetailViewActive, setIsDetailViewActive] = useState(false);
-  const [activeTab, setActiveTab] = useState<'details' | 'chat'>('details');
-  const [isChatOpen, setIsChatOpen] = useState(false);
 
   // Edit Name State
   const [isEditingName, setIsEditingName] = useState(false);
@@ -45,11 +41,8 @@ export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack,
 
   const handleOpponentClick = (opponent: Opponent) => {
       setSelectedOpponent(opponent);
-      setSelectedAnalysis(null);
       setIsEditingName(false);
       setIsDetailViewActive(true); 
-      setActiveTab('details');
-      setIsChatOpen(false);
   };
 
   const startEditing = () => {
@@ -95,7 +88,7 @@ export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack,
     <div className="flex flex-col lg:flex-row h-full overflow-hidden bg-gray-50">
       
       {/* 1. Opponent List Sidebar */}
-      <div className={`w-full lg:w-80 bg-white border-r border-gray-100 flex flex-col shrink-0 ${isDetailViewActive ? 'hidden lg:flex' : 'flex h-full'} ${isChatOpen ? 'lg:hidden xl:flex' : ''}`}>
+      <div className={`w-full lg:w-80 bg-white border-r border-gray-100 flex flex-col shrink-0 ${isDetailViewActive ? 'hidden lg:flex' : 'flex h-full'}`}>
           <div className="p-6 border-b border-gray-100 flex flex-col gap-4">
               <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
                  <span className="w-2 h-2 rounded-full bg-red-600"></span>
@@ -161,7 +154,7 @@ export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack,
       <div className={`flex-1 flex flex-col overflow-hidden relative ${!isDetailViewActive ? 'hidden lg:flex' : 'flex'}`}>
           {selectedOpponent ? (
             <div className="flex-1 flex overflow-hidden">
-                <div className={`flex-1 overflow-y-auto p-4 lg:p-10 ${activeTab === 'chat' ? 'hidden lg:block' : 'block'}`}>
+                <div className="flex-1 overflow-y-auto p-4 lg:p-10">
                   <div className="max-w-4xl mx-auto space-y-8 pb-20 md:pb-0">
                       
                       {/* Mobile Header */}
@@ -337,17 +330,6 @@ export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack,
                           </div>
                       </div>
                   </div>
-                </div>
-
-                {/* Chat Column */}
-                <div className={`border-l border-gray-200 bg-white flex-col ${activeTab === 'chat' ? 'flex w-full' : 'hidden'} lg:flex lg:w-[400px]`}>
-                     <div className="flex-1 overflow-hidden p-4">
-                        <ChatCoach 
-                            analysisContext={selectedAnalysis} 
-                            // Adapt the context object to look like a player so the chat can understand it, but flag it
-                            playerContext={selectedOpponent as any} 
-                        />
-                     </div>
                 </div>
             </div>
           ) : (
