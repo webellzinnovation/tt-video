@@ -202,12 +202,19 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({ analysisContext, playerCon
         text: text,
         timestamp: Date.now()
       }]);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Chat error", error);
+      
+      // Improve error message for missing keys
+      let errorMessage = "Sorry, I dropped the ball on that one. Network error.";
+      if (error.message?.includes('API key') || error.message?.includes('400') || error.toString().includes('API key')) {
+          errorMessage = "Connection failed. Please check if your API Key is missing in Settings.";
+      }
+
       setMessages(prev => [...prev, {
         id: Date.now().toString() + 'err',
         role: 'model',
-        text: "Sorry, I dropped the ball on that one. Network error.",
+        text: errorMessage,
         timestamp: Date.now()
       }]);
     } finally {

@@ -202,7 +202,8 @@ export const synthesizePlayerProfile = async (currentProfile: Player | null, new
 };
 
 export const createChatSession = () => {
-  validateApiKey();
+  // Do NOT validateApiKey() here. This runs synchronously on app load.
+  // We want to allow the UI to load even if the key is missing, so users can see the error in the chat or settings.
   return ai.chats.create({
     model: 'gemini-2.5-flash', // Fast and responsive chat
     config: {
