@@ -6,6 +6,7 @@ import { Button } from './components/Button';
 import { PlayersView } from './components/PlayersView';
 import { OpponentsView } from './components/OpponentsView';
 import { SettingsModal } from './components/SettingsModal';
+import { Notification } from './components/Notification';
 
 // Helper to extract frames from a video file
 const extractFrames = async (videoFile: File, numFrames: number = 10): Promise<string[]> => {
@@ -198,8 +199,12 @@ const MobileNav: React.FC<{
 
 const App: React.FC = () => {
   const [appState, setAppState] = useState<AppState>(AppState.IDLE);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.ANALYSIS);
+  const [notification, setNotification] = useState<{message: string, type: 'error' | 'success'} | null>(null);
+
+  const showNotification = (message: string, type: 'error' | 'success' = 'error') => {
+      setNotification({ message, type });
+  };
   
   // Analysis Config State
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -282,7 +287,6 @@ const App: React.FC = () => {
       setVideoFile(file);
       setVideoUrl(URL.createObjectURL(file));
       setAppState(AppState.IDLE);
-      setErrorMessage(null);
       setAnalysis(null);
       setTargetPlayerDesc('');
     }
@@ -292,7 +296,6 @@ const App: React.FC = () => {
     if (!videoFile) return;
 
     setAppState(AppState.ANALYZING);
-    setErrorMessage(null);
 
     try {
       const frames = await extractFrames(videoFile, 30);
@@ -306,13 +309,14 @@ const App: React.FC = () => {
 
       setAnalysis(result);
       setAppState(AppState.ANALYZED);
+      showNotification("Analysis completed successfully!", "success");
     } catch (error: any) {
       console.error(error);
       setAppState(AppState.ERROR);
       if (error.status === 429 || error.message?.includes('429')) {
-         setErrorMessage("API usage limit exceeded. Please try again in a moment.");
+         showNotification("API quota exceeded. Please try again later.");
       } else {
-         setErrorMessage("Analysis failed. " + (error.message || "Please ensure your API key is valid."));
+         showNotification("Analysis failed. " + (error.message || "Please ensure your API key is valid."));
       }
     }
   };
@@ -407,7 +411,6 @@ const App: React.FC = () => {
   const handleSaveResult = async () => {
       if (!analysis) return;
       setIsSavingData(true);
-      setErrorMessage(null);
 
       try {
           if (analysisTargetType === 'player' && activePlayerId) {
@@ -444,10 +447,15 @@ const App: React.FC = () => {
              });
              setViewMode(ViewMode.OPPONENTS);
           }
+          showNotification("Profile updated successfully!", "success");
 
       } catch (e: any) {
           console.error("Failed to save", e);
-          alert("Failed to update profile. Please try again.");
+          if (e.status === 429 || e.message?.includes('429')) {
+             showNotification("Failed to save: Quota exceeded. Try again later.");
+          } else {
+             showNotification("Failed to update profile. Please try again.");
+          }
       } finally {
           setIsSavingData(false);
       }
@@ -490,9 +498,9 @@ const App: React.FC = () => {
     } catch (err: any) {
       console.error(err);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-         alert("Camera access denied. Please allow camera permissions in your browser.");
+         showNotification("Camera access denied. Please allow permissions.");
       } else {
-         alert("Could not access camera: " + err.message);
+         showNotification("Could not access camera: " + err.message);
       }
       setIsCameraMode(false);
     }
@@ -561,6 +569,7 @@ const App: React.FC = () => {
   if (viewMode === ViewMode.PLAYERS) {
       return (
           <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col md:flex-row overflow-hidden font-sans relative">
+              {notification && <Notification message={notification.message} type={notification.type} onClose={() => setNotification(null)} />}
               {/* Sidebar */}
               <Sidebar 
                 viewMode={viewMode} 
@@ -587,6 +596,7 @@ const App: React.FC = () => {
   if (viewMode === ViewMode.OPPONENTS) {
       return (
           <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col md:flex-row overflow-hidden font-sans relative">
+              {notification && <Notification message={notification.message} type={notification.type} onClose={() => setNotification(null)} />}
               <Sidebar 
                 viewMode={viewMode} 
                 setViewMode={setViewMode} 
@@ -614,6 +624,7 @@ const App: React.FC = () => {
   // DEFAULT VIEW: ANALYSIS / TRAINING
   return (
           <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col md:flex-row overflow-hidden font-sans relative">
+               {notification && <Notification message={notification.message} type={notification.type} onClose={() => setNotification(null)} />}
                
                {/* Add Player Modal */}
                {isCreatingPlayer && (
@@ -658,17 +669,6 @@ const App: React.FC = () => {
 
                 <div className="flex-1 overflow-y-auto p-4 lg:p-10">
                     <div className="flex flex-col h-full">
-
-                        {/* Error Banner */}
-                        {errorMessage && (
-                            <div className="mb-6 bg-red-50 border border-red-200 rounded-xl p-4 flex items-center gap-3 text-red-800 animate-fade-in-up">
-                                <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                <p className="text-sm font-medium">{errorMessage}</p>
-                                <button onClick={() => setErrorMessage(null)} className="ml-auto text-red-500 hover:text-red-700">
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                                </button>
-                            </div>
-                        )}
 
                         <div className="grid grid-cols-1 gap-8 h-full min-h-[500px]">
                             {/* Video & Analysis (Full Width) */}
@@ -852,6 +852,7 @@ const App: React.FC = () => {
                     opponentContext={analysisTargetType === 'opponent' ? activeOpponent : null}
                     savedHistory={getActiveChatHistory()}
                     onSave={handleSaveChat}
+                    onError={(msg) => showNotification(msg, 'error')}
                 />
                 <MobileNav viewMode={viewMode} setViewMode={setViewMode} />
                 <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />

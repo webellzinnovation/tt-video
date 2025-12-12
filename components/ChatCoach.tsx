@@ -10,6 +10,7 @@ interface ChatCoachProps {
   opponentContext?: Opponent | null;
   savedHistory?: ChatMessage[]; // Made optional for safety
   onSave?: (messages: ChatMessage[]) => void; // Made optional for safety
+  onError?: (message: string) => void;
 }
 
 // --- Markdown Rendering Helpers ---
@@ -99,7 +100,8 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
     playerContext, 
     opponentContext, 
     savedHistory = [], 
-    onSave 
+    onSave,
+    onError
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -112,7 +114,7 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
   const contextId = playerContext ? `player-${playerContext.id}` : (opponentContext ? `opponent-${opponentContext.id}` : 'general');
   const lastContextId = useRef<string>(contextId);
   
-  // Track data timestamp to detect content updates (e.g. new analysis added) without churn on every chat message
+  // Track data timestamp to detect content updates
   const lastDataTimestamp = useRef<number>(playerContext?.lastUpdated || opponentContext?.lastUpdated || 0);
 
   // Helper to generate the data-rich context prompt for the system instruction
@@ -175,12 +177,10 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
     // Determine if we need to completely reset the chat session
     const isSwitching = lastContextId.current !== contextId;
     
-    // Check if underlying data has changed (e.g. new analysis added), requiring a system prompt update
+    // Check if underlying data has changed
     const currentDataTimestamp = playerContext?.lastUpdated || opponentContext?.lastUpdated || 0;
     const dataChanged = lastDataTimestamp.current !== currentDataTimestamp;
     
-    // We ONLY recreate the session if context switches OR data structure changes.
-    // We do NOT recreate if only savedHistory changes (because we appended a message).
     if (isSwitching || !chatSessionRef.current || dataChanged) {
         // Initialize with saved history
         const initialMessages = savedHistory.length > 0 ? savedHistory : [
@@ -196,7 +196,6 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
             }
         ];
         
-        // Update local state to match history immediately to avoid flicker
         setMessages(initialMessages);
         
         const systemPrompt = getContextSystemPrompt();
@@ -207,8 +206,6 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contextId, playerContext?.lastUpdated, opponentContext?.lastUpdated]); 
-  // NOTE: 'savedHistory' is INTENTIONALLY excluded from deps to prevent recreating session on every user message.
-  // The 'savedHistory' is accessed via closure during initialization, which is correct.
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -277,10 +274,15 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
     } catch (error: any) {
       console.error("Chat error", error);
       let errorMessage = "Sorry, I dropped the ball on that one. Network error.";
-      if (error.message?.includes('API key') || error.message?.includes('400') || error.toString().includes('API key')) {
-          errorMessage = "Connection failed. Please check if your API Key is missing in Settings.";
-      } else if (error.status === 429 || error.message?.includes('429')) {
+      
+      if (error.status === 429 || error.message?.includes('429')) {
           errorMessage = "I'm analyzing too much data at once! (Rate Limit Exceeded). Please wait 30 seconds and try again.";
+          if (onError) onError("Chat Rate Limit Exceeded. Please wait.");
+      } else if (error.message?.includes('API key')) {
+          errorMessage = "Connection failed. Please check if your API Key is missing in Settings.";
+          if (onError) onError("API Key Missing or Invalid.");
+      } else {
+          if (onError) onError("Chat Error: " + error.message);
       }
 
       const errorMsg: ChatMessage = {
