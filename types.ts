@@ -21,6 +21,16 @@ export interface AnalysisData {
   serviceReturn: string;
   matchTactics: string;
   stancePosturing: string;
+  // Scouting Grid
+  scoutingAttributes?: {
+    forehand: string;
+    backhand: string;
+    serve: string;
+    receive: string;
+    footwork: string;
+    strongZone: string;
+    weakZone: string;
+  };
 }
 
 export interface Player {
@@ -43,6 +53,16 @@ export interface Opponent {
   scoutingReport: string; // "How to beat this player"
   keyStrengths: string[]; // Things to watch out for
   exploitableWeaknesses: string[]; // Things to attack
+  // Persistent Scouting Grid
+  scoutingAttributes?: {
+    forehand: string;
+    backhand: string;
+    serve: string;
+    receive: string;
+    footwork: string;
+    strongZone: string;
+    weakZone: string;
+  };
   history: AnalysisData[]; // Matches analyzed against them
   lastUpdated: number;
 }

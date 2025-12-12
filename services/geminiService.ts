@@ -178,22 +178,16 @@ export const analyzeOpponentFrames = async (base64Frames: string[], opponentDesc
       
       OBJECTIVE: Find the quickest path to victory against this player.
       
-      1. **Weapons Assessment (Strengths)**: What is their 'kill shot'? What must we avoid giving them? (e.g., "Devastating forehand loop against long backspin").
-      2. **Vulnerability Assessment (Weaknesses)**: Where is the open door? (e.g., "Middle-transition point is slow", "Cannot open up against heavy backspin on BH").
-      3. **Strategic Gameplan**: 
-         - Serve Strategy: Where to serve?
-         - 3rd Ball Attack: What pattern to look for?
-         - Rally Tactics: Where to place the ball to force an error?
+      Fill the 'scoutingAttributes' accurately:
+      - Forehand: Is it Flat, Topspin, or Loop? Is it Strong or Weak?
+      - Backhand: Is it Flat, Topspin, or Loop? Is it Strong or Weak?
+      - Serve: Is it Loose or Heavy spin? Short or Long?
+      - Receive: Do they push heavy or flick?
+      - Footwork: Fast or Slow?
+      - Strong Zone: Where are they comfortable?
+      - Weak Zone: Where should we target?
       
-      Output JSON mapping instructions:
-      - 'summary': High-level threat assessment and primary way to beat them.
-      - 'strengths': Detailed list of their most dangerous shots.
-      - 'weaknesses': Detailed list of their technical or physical gaps.
-      - 'coachingTips': Step-by-step gameplan (e.g. "1. Serve short underspin to FH. 2. Wait for push. 3. Loop wide to BH").
-      - 'forehandTechnique': Analyze their FH Vulnerabilities specifically.
-      - 'backhandTechnique': Analyze their BH Vulnerabilities specifically.
-      - 'serviceReturn': Their service patterns and return weaknesses.
-      - 'matchTactics': Their predictable tactical habits.
+      Also provide detailed analysis for strengths and weaknesses.
       `;
 
       const parts: any[] = [{ text: promptText }];
@@ -224,9 +218,22 @@ export const analyzeOpponentFrames = async (base64Frames: string[], opponentDesc
               footwork: { type: Type.STRING, description: "Movement Exploits" },
               serviceReturn: { type: Type.STRING, description: "Serve patterns and return tendencies" },
               matchTactics: { type: Type.STRING, description: "Their habits and patterns" },
-              stancePosturing: { type: Type.STRING }
+              stancePosturing: { type: Type.STRING },
+              scoutingAttributes: {
+                type: Type.OBJECT,
+                properties: {
+                  forehand: { type: Type.STRING, description: "e.g. 'Strong Topspin Loop'" },
+                  backhand: { type: Type.STRING, description: "e.g. 'Weak Flat Block'" },
+                  serve: { type: Type.STRING, description: "e.g. 'Heavy Underspin Short'" },
+                  receive: { type: Type.STRING, description: "e.g. 'Passive Push'" },
+                  footwork: { type: Type.STRING, description: "e.g. 'Slow Pivot'" },
+                  strongZone: { type: Type.STRING, description: "e.g. 'Middle-Forehand'" },
+                  weakZone: { type: Type.STRING, description: "e.g. 'Deep Backhand'" }
+                },
+                required: ["forehand", "backhand", "serve", "receive", "footwork", "strongZone", "weakZone"]
+              }
             },
-            required: ["summary", "playerStyle", "strengths", "weaknesses", "coachingTips", "serviceReturn", "matchTactics"]
+            required: ["summary", "playerStyle", "strengths", "weaknesses", "coachingTips", "serviceReturn", "matchTactics", "scoutingAttributes"]
           }
         }
       });
@@ -310,6 +317,7 @@ export const synthesizeOpponentProfile = async (currentProfile: Opponent | null,
       Current Report: ${currentProfile ? currentProfile.scoutingReport : "New Opponent"}
       Known Weapons: ${currentProfile ? currentProfile.keyStrengths.join(", ") : "None"}
       Known Weaknesses: ${currentProfile ? currentProfile.exploitableWeaknesses.join(", ") : "None"}
+      Current Matrix: ${currentProfile?.scoutingAttributes ? JSON.stringify(currentProfile.scoutingAttributes) : "None"}
       
       New Scout Data:
       Summary: ${newAnalysis.summary}
@@ -318,12 +326,14 @@ export const synthesizeOpponentProfile = async (currentProfile: Opponent | null,
       Tactics: ${newAnalysis.matchTactics}
       Weapons Observed: ${newAnalysis.strengths.join(", ")}
       Weaknesses Observed: ${newAnalysis.weaknesses.join(", ")}
+      New Matrix Data: ${newAnalysis.scoutingAttributes ? JSON.stringify(newAnalysis.scoutingAttributes) : "None"}
 
       Task:
       1. Create a "Scouting Report" summary (Dossier style). Focus on Threat Level and Winning Strategy.
       2. Refine "Key Strengths" (The most dangerous shots).
       3. Refine "Exploitable Weaknesses" (The specific gaps to target).
       4. Update Style info.
+      5. Update/Refine the "Tactical Matrix" (scoutingAttributes) based on the most recent and accurate data.
       
       Return JSON.
       `;
@@ -342,9 +352,22 @@ export const synthesizeOpponentProfile = async (currentProfile: Opponent | null,
                       detailedStyleDescription: { type: Type.STRING },
                       scoutingReport: { type: Type.STRING },
                       keyStrengths: { type: Type.ARRAY, items: { type: Type.STRING } },
-                      exploitableWeaknesses: { type: Type.ARRAY, items: { type: Type.STRING } }
+                      exploitableWeaknesses: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      scoutingAttributes: {
+                        type: Type.OBJECT,
+                        properties: {
+                          forehand: { type: Type.STRING },
+                          backhand: { type: Type.STRING },
+                          serve: { type: Type.STRING },
+                          receive: { type: Type.STRING },
+                          footwork: { type: Type.STRING },
+                          strongZone: { type: Type.STRING },
+                          weakZone: { type: Type.STRING }
+                        },
+                        required: ["forehand", "backhand", "serve", "receive", "footwork", "strongZone", "weakZone"]
+                      }
                   },
-                  required: ["style", "detailedStyleDescription", "scoutingReport", "keyStrengths", "exploitableWeaknesses"]
+                  required: ["style", "detailedStyleDescription", "scoutingReport", "keyStrengths", "exploitableWeaknesses", "scoutingAttributes"]
               }
           }
       });

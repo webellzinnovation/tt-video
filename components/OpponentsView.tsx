@@ -12,6 +12,14 @@ interface OpponentsViewProps {
   onOpenSettings?: () => void;
 }
 
+// Local Component for Scouting Grid
+const ScoutAttribute: React.FC<{ label: string; value: string; color: string }> = ({ label, value, color }) => (
+    <div className="bg-white p-3 rounded-xl border border-gray-100 shadow-sm flex flex-col items-center text-center">
+        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">{label}</span>
+        <span className={`text-sm font-bold ${color}`}>{value}</span>
+    </div>
+);
+
 export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack, onUpdateOpponent, onAddOpponent, onUploadVideo, onRecordVideo, onOpenSettings }) => {
   const [selectedOpponent, setSelectedOpponent] = useState<Opponent | null>(opponents.length > 0 ? opponents[0] : null);
   
@@ -239,6 +247,22 @@ export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack,
                                </div>
                           </div>
                       </div>
+
+                      {/* Scouting Grid (Tactical Matrix) - Persistent Display */}
+                      {selectedOpponent.scoutingAttributes && (
+                          <div className="mb-2">
+                              <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Tactical Matrix</h4>
+                              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                  <ScoutAttribute label="Forehand" value={selectedOpponent.scoutingAttributes.forehand} color="text-gray-900" />
+                                  <ScoutAttribute label="Backhand" value={selectedOpponent.scoutingAttributes.backhand} color="text-gray-900" />
+                                  <ScoutAttribute label="Serve" value={selectedOpponent.scoutingAttributes.serve} color="text-gray-900" />
+                                  <ScoutAttribute label="Receive" value={selectedOpponent.scoutingAttributes.receive} color="text-gray-900" />
+                                  <ScoutAttribute label="Footwork" value={selectedOpponent.scoutingAttributes.footwork} color="text-gray-900" />
+                                  <ScoutAttribute label="Best Zone" value={selectedOpponent.scoutingAttributes.strongZone} color="text-red-600" />
+                                  <ScoutAttribute label="Target Zone" value={selectedOpponent.scoutingAttributes.weakZone} color="text-green-600" />
+                              </div>
+                          </div>
+                      )}
 
                       {/* Scouting Report (Dossier Style) */}
                       <div className="bg-white rounded-[2rem] border border-gray-200 shadow-sm overflow-hidden">
