@@ -1,5 +1,5 @@
-import { GoogleGenAI, Type } from "@google/genai";
-import { AnalysisData, Player, Opponent } from "../types";
+import { GoogleGenAI, Type, Content } from "@google/genai";
+import { AnalysisData, Player, Opponent, ChatMessage } from "../types";
 
 // Initialize client strictly with environment variable as per guidelines.
 // CRITICAL FIX: Use a placeholder string if process.env.API_KEY is undefined.
@@ -379,13 +379,25 @@ export const synthesizeOpponentProfile = async (currentProfile: Opponent | null,
     });
 };
 
-export const createChatSession = () => {
+export const createChatSession = (history: ChatMessage[] = [], contextSystemInstruction?: string) => {
   // Do NOT validateApiKey() here. This runs synchronously on app load.
   // We want to allow the UI to load even if the key is missing, so users can see the error in the chat or settings.
+  
+  // Convert ChatMessage[] to Gemini Content[]
+  const geminiHistory: Content[] = history.map(msg => ({
+    role: msg.role,
+    parts: [{ text: msg.text }]
+  }));
+
+  const finalSystemInstruction = contextSystemInstruction 
+    ? `${COACH_SYSTEM_INSTRUCTION}\n\n=== CURRENT CONTEXT DATA ===\n${contextSystemInstruction}\n===========================`
+    : COACH_SYSTEM_INSTRUCTION;
+
   return ai.chats.create({
     model: 'gemini-2.5-flash', // Fast and responsive chat
+    history: geminiHistory,
     config: {
-      systemInstruction: COACH_SYSTEM_INSTRUCTION,
+      systemInstruction: finalSystemInstruction,
     }
   });
 };

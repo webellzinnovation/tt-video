@@ -41,6 +41,7 @@ export interface Player {
   overview: string; // Long-term AI summary of the player
   strengths: string[]; // Aggregated strengths
   weaknesses: string[]; // Aggregated weaknesses
+  chatHistory: ChatMessage[]; // Saved chat history for this player
   history: AnalysisData[]; // List of all past analyses
   lastUpdated: number;
 }
@@ -63,6 +64,7 @@ export interface Opponent {
     strongZone: string;
     weakZone: string;
   };
+  chatHistory: ChatMessage[]; // Saved chat history for this opponent
   history: AnalysisData[]; // Matches analyzed against them
   lastUpdated: number;
 }

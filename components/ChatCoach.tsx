@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChatMessage, AnalysisData, Player } from '../types';
+import { ChatMessage, AnalysisData, Player, Opponent } from '../types';
 import { createChatSession } from '../services/geminiService';
 import { Button } from './Button';
 import { Chat } from '@google/genai';
@@ -7,6 +7,9 @@ import { Chat } from '@google/genai';
 interface ChatCoachProps {
   analysisContext: AnalysisData | null;
   playerContext?: Player | null;
+  opponentContext?: Opponent | null;
+  savedHistory?: ChatMessage[]; // Made optional for safety
+  onSave?: (messages: ChatMessage[]) => void; // Made optional for safety
 }
 
 // --- Markdown Rendering Helpers ---
@@ -91,82 +94,124 @@ const FormattedMessage: React.FC<{ text: string; role: 'user' | 'model' }> = ({ 
 
 // --- Floating Bubble Component ---
 
-export const ChatCoach: React.FC<ChatCoachProps> = ({ analysisContext, playerContext }) => {
+export const ChatCoach: React.FC<ChatCoachProps> = ({ 
+    analysisContext, 
+    playerContext, 
+    opponentContext, 
+    savedHistory = [], 
+    onSave 
+}) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      role: 'model',
-      text: "Hi! I'm your SmashAI Coach. Ask me about technique, strategy, or specific matches!",
-      timestamp: Date.now()
-    }
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const chatSessionRef = useRef<Chat | null>(null);
-  const isFirstLoad = useRef(true);
-  const lastContextId = useRef<string | null>(null);
+  
+  // Track context ID to detect switches
+  const contextId = playerContext ? `player-${playerContext.id}` : (opponentContext ? `opponent-${opponentContext.id}` : 'general');
+  const lastContextId = useRef<string>(contextId);
 
-  // Initialize Chat
+  // Helper to generate the data-rich context prompt for the system instruction
+  const getContextSystemPrompt = () => {
+      if (playerContext) {
+          // Serialize last 5 analysis sessions for history
+          const historySummary = playerContext.history.slice(-5).map(h => 
+              `- ${new Date(h.timestamp).toLocaleDateString()}: ${h.summary}. Focus Tips: ${h.coachingTips.join(', ')}`
+          ).join('\n');
+          
+          return `You are currently coaching a specific player: "${playerContext.name}".
+          
+          PLAYER PROFILE:
+          - Style: ${playerContext.style}
+          - Description: ${playerContext.detailedStyleDescription}
+          - Coach's Overview: ${playerContext.overview}
+          - Strengths: ${playerContext.strengths.join(', ')}
+          - Weaknesses: ${playerContext.weaknesses.join(', ')}
+          
+          RECENT TRAINING HISTORY (Use this to track progress):
+          ${historySummary || "No previous training sessions recorded."}
+          
+          INSTRUCTIONS:
+          - Always refer to "${playerContext.name}" by name.
+          - Use the history to see if they are improving on past weaknesses.
+          - If the user asks about "last session", refer to the most recent entry in the history above.`;
+      } 
+      
+      if (opponentContext) {
+          const historySummary = opponentContext.history.slice(-5).map(h => 
+              `- ${new Date(h.timestamp).toLocaleDateString()}: ${h.summary}. Tactics: ${h.matchTactics}`
+          ).join('\n');
+
+          const matrix = opponentContext.scoutingAttributes ? JSON.stringify(opponentContext.scoutingAttributes) : "N/A";
+
+          return `You are acting as a SCOUT analyzing an opponent named: "${opponentContext.name}".
+          
+          OPPONENT DOSSIER:
+          - Style: ${opponentContext.style}
+          - Assessment: ${opponentContext.scoutingReport}
+          - Threat Profile: ${opponentContext.keyStrengths.join(', ')}
+          - Exploitation Plan: ${opponentContext.exploitableWeaknesses.join(', ')}
+          
+          TACTICAL MATRIX (Technical Weaknesses):
+          ${matrix}
+          
+          MATCH HISTORY:
+          ${historySummary || "No previous matches analyzed."}
+          
+          INSTRUCTIONS:
+          - Be ruthless. Focus on how to beat ${opponentContext.name}.
+          - Refer to specific tactical matrix data (e.g. "Attack their weak ${opponentContext.scoutingAttributes?.weakZone || 'zone'}").`;
+      }
+
+      return "You are in General Coaching Mode. The user has not selected a specific player or opponent profile yet. Answer general table tennis questions.";
+  };
+
+  // Initialize/Switch Chat Session based on Context
   useEffect(() => {
-    if (!chatSessionRef.current) {
-        chatSessionRef.current = createChatSession();
-    }
-  }, []);
-
-  // Context Switching Logic
-  useEffect(() => {
-    const updateContext = async () => {
-        if (!chatSessionRef.current) return;
-
-        // Determine current context ID
-        const currentId = analysisContext ? analysisContext.id : (playerContext ? playerContext.id : 'none');
-        
-        // If context changed
-        if (lastContextId.current !== currentId) {
-            let contextMessage = '';
-            let uiNotification = '';
-            
-            if (analysisContext) {
-                 contextMessage = `System: User is now focusing on a specific match analysis. 
-                 Data: ${JSON.stringify(analysisContext)}. 
-                 Answer questions specifically about this match's technique and tactics.`;
-                 uiNotification = `I'm analyzing the match from ${new Date(analysisContext.timestamp).toLocaleDateString()}. What should we focus on?`;
-            } else if (playerContext) {
-                 const { history, ...profile } = playerContext;
-                 contextMessage = `System: User is viewing player profile: ${playerContext.name}. 
-                 Profile Data: ${JSON.stringify(profile)}. 
-                 Match History Count: ${history.length}. 
-                 Answer questions about this player's overall style, strengths, and development.`;
-                 uiNotification = `I'm ready to discuss ${playerContext.name}'s progress. Ask me anything!`;
-            }
-
-            if (contextMessage) {
-                try {
-                    await chatSessionRef.current.sendMessage({ message: contextMessage });
-                    lastContextId.current = currentId;
-                    
-                    if (!isFirstLoad.current) {
-                         setMessages(prev => [...prev, {
-                             id: Date.now().toString(),
-                             role: 'model',
-                             text: uiNotification,
-                             timestamp: Date.now()
-                         }]);
-                         // Auto-open if specific analysis is loaded
-                         if (analysisContext) setIsOpen(true);
-                    }
-                } catch (e) {
-                    console.error("Failed to update chat context", e);
-                }
-            }
-        }
-        isFirstLoad.current = false;
-    };
+    // Determine if we need to completely reset the chat session
+    const isSwitching = lastContextId.current !== contextId;
     
-    updateContext();
-  }, [analysisContext, playerContext]);
+    if (isSwitching || !chatSessionRef.current) {
+        // Initialize with saved history
+        const initialMessages = savedHistory.length > 0 ? savedHistory : [
+            {
+              id: 'welcome-' + Date.now(),
+              role: 'model' as const,
+              text: playerContext 
+                ? `Hi! I'm Coach AI. I've loaded ${playerContext.name}'s profile and match history. How can I help with their training today?`
+                : (opponentContext 
+                    ? `Scouting Report loaded for ${opponentContext.name}. What tactical details do you need?`
+                    : "Hi! I'm your SmashAI Coach. Ask me about technique, strategy, or specific matches!"),
+              timestamp: Date.now()
+            }
+        ];
+        
+        // Update local state to match history immediately to avoid flicker
+        setMessages(initialMessages);
+        
+        // Re-create the Gemini session with the full history AND the injected system context
+        // This avoids the need for a separate 'sendMessage' call, preventing the 429 error on context switch.
+        const systemPrompt = getContextSystemPrompt();
+        chatSessionRef.current = createChatSession(initialMessages, systemPrompt);
+        
+        lastContextId.current = contextId;
+    }
+  }, [contextId, savedHistory, playerContext, opponentContext]);
+
+  // Handle Analysis specific context injection (doesn't reset chat, just adds info)
+  // This is rare/manual so we can keep it as a sendMessage or just let the user ask about it.
+  // To avoid 429s here, we only do this if the user actually asks or we just rely on the system prompt having history.
+  // For now, we will REMOVE the automatic injection of specific analysis data on click to prevent 429s.
+  // The system prompt now contains the summary of histories, which should be sufficient for general queries.
+  // If we really need deep context on a specific analysis, we should append it to the NEXT user message.
+  
+  /* 
+  // REMOVED TO PREVENT 429 QUOTA ERRORS
+  useEffect(() => {
+      if (analysisContext && chatSessionRef.current) { ... }
+  }, [analysisContext]);
+  */
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -187,33 +232,54 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({ analysisContext, playerCon
       timestamp: Date.now()
     };
 
-    setMessages(prev => [...prev, userMsg]);
+    const newMessages = [...messages, userMsg];
+    setMessages(newMessages);
+    if (onSave) onSave(newMessages); // Persist immediately
+    
     setInput('');
     setIsLoading(true);
 
     try {
-      const response = await chatSessionRef.current.sendMessage({ message: userMsg.text });
+      // If there is a specific analysis context selected, we prepend it to the message invisibly
+      // This ensures the model knows EXACTLY what we are talking about without an extra API turn.
+      let messageToSend = userMsg.text;
+      if (analysisContext) {
+          messageToSend = `[CONTEXT: User is looking at a specific analysis from ${new Date(analysisContext.timestamp).toLocaleDateString()}. 
+          Summary: ${analysisContext.summary}. 
+          Technical Details: ${analysisContext.forehandTechnique} | ${analysisContext.backhandTechnique}. 
+          Tactics: ${analysisContext.matchTactics}] \n\n User Question: ${userMsg.text}`;
+      }
+
+      const response = await chatSessionRef.current.sendMessage({ message: messageToSend });
       const text = response.text || "I'm having trouble connecting to the server. Try again?";
       
-      setMessages(prev => [...prev, {
+      const botMsg: ChatMessage = {
         id: Date.now().toString() + 'bot',
         role: 'model',
         text: text,
         timestamp: Date.now()
-      }]);
+      };
+      
+      const updatedMessages = [...newMessages, botMsg];
+      setMessages(updatedMessages);
+      if (onSave) onSave(updatedMessages); // Persist response
+
     } catch (error: any) {
       console.error("Chat error", error);
       let errorMessage = "Sorry, I dropped the ball on that one. Network error.";
       if (error.message?.includes('API key') || error.message?.includes('400') || error.toString().includes('API key')) {
           errorMessage = "Connection failed. Please check if your API Key is missing in Settings.";
+      } else if (error.status === 429 || error.message?.includes('429')) {
+          errorMessage = "I'm thinking too hard (Rate Limit Exceeded). Please wait a moment before asking again.";
       }
 
-      setMessages(prev => [...prev, {
+      const errorMsg: ChatMessage = {
         id: Date.now().toString() + 'err',
         role: 'model',
         text: errorMessage,
         timestamp: Date.now()
-      }]);
+      };
+      setMessages(prev => [...prev, errorMsg]);
     } finally {
       setIsLoading(false);
     }
@@ -225,11 +291,11 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({ analysisContext, playerCon
       {/* Chat Window */}
       <div 
         className={`pointer-events-auto w-[90vw] md:w-[380px] bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden transition-all duration-300 origin-bottom-right transform ${isOpen ? 'scale-100 opacity-100 translate-y-0' : 'scale-95 opacity-0 translate-y-4 pointer-events-none'}`}
-        style={{ height: 'min(600px, 75vh)', display: isOpen ? 'flex' : 'none' }} // Use display none to prevent interactivity when closed, keeping dom for state
+        style={{ height: 'min(600px, 75vh)', display: isOpen ? 'flex' : 'none' }} 
       >
         <div className="flex flex-col h-full w-full">
             {/* Header */}
-            <div className="p-4 bg-gray-900 flex items-center justify-between shrink-0">
+            <div className={`p-4 flex items-center justify-between shrink-0 ${opponentContext ? 'bg-red-900' : 'bg-gray-900'}`}>
                 <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white">
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
@@ -237,9 +303,9 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({ analysisContext, playerCon
                         </svg>
                     </div>
                     <div>
-                        <h3 className="text-white font-bold text-sm">Coach AI</h3>
+                        <h3 className="text-white font-bold text-sm">{opponentContext ? 'Scout AI' : 'Coach AI'}</h3>
                         <p className="text-xs text-gray-400 truncate max-w-[200px]">
-                            {analysisContext ? 'Analyzing Match' : (playerContext ? `Chatting about ${playerContext.name}` : 'General Coach')}
+                            {playerContext ? playerContext.name : (opponentContext ? opponentContext.name : 'General Assistant')}
                         </p>
                     </div>
                 </div>
@@ -285,7 +351,7 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({ analysisContext, playerCon
                     type="text"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
-                    placeholder="Ask a question..."
+                    placeholder={analysisContext ? "Ask about this analysis..." : "Ask a question..."}
                     className="flex-1 bg-gray-50 border border-gray-200 text-gray-900 placeholder-gray-400 rounded-xl focus:ring-2 focus:ring-gray-900 focus:border-transparent px-4 py-2.5 text-sm outline-none transition-all"
                 />
                 <Button type="submit" disabled={!input.trim() || isLoading} className="rounded-xl px-3 bg-gray-900 hover:bg-black text-white shadow-none">

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { analyzeVideoFrames, analyzeOpponentFrames, synthesizePlayerProfile, synthesizeOpponentProfile } from './services/geminiService';
-import { AnalysisData, AppState, Player, Opponent, ViewMode } from './types';
+import { AnalysisData, AppState, Player, Opponent, ViewMode, ChatMessage } from './types';
 import { ChatCoach } from './components/ChatCoach';
 import { Button } from './components/Button';
 import { PlayersView } from './components/PlayersView';
@@ -219,6 +219,13 @@ const App: React.FC = () => {
   });
   const [activeOpponentId, setActiveOpponentId] = useState<string | null>(null);
 
+  // --- GENERAL CHAT STATE ---
+  const [generalChatHistory, setGeneralChatHistory] = useState<ChatMessage[]>(() => {
+      try {
+          const saved = localStorage.getItem('smashai_general_chat');
+          return saved ? JSON.parse(saved) : [];
+      } catch (e) { return []; }
+  });
 
   const [isSavingData, setIsSavingData] = useState(false);
 
@@ -244,6 +251,10 @@ const App: React.FC = () => {
   useEffect(() => {
     localStorage.setItem('smashai_opponents', JSON.stringify(opponents));
   }, [opponents]);
+
+  useEffect(() => {
+    localStorage.setItem('smashai_general_chat', JSON.stringify(generalChatHistory));
+  }, [generalChatHistory]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -298,6 +309,7 @@ const App: React.FC = () => {
           strengths: [],
           weaknesses: [],
           history: [],
+          chatHistory: [],
           lastUpdated: Date.now()
       };
       setPlayers(prev => [...prev, newPlayer]);
@@ -316,6 +328,7 @@ const App: React.FC = () => {
         strengths: [],
         weaknesses: [],
         history: [],
+        chatHistory: [],
         lastUpdated: Date.now()
     };
     setPlayers(prev => [...prev, newPlayer]);
@@ -338,6 +351,7 @@ const App: React.FC = () => {
           keyStrengths: [],
           exploitableWeaknesses: [],
           history: [],
+          chatHistory: [],
           lastUpdated: Date.now()
       };
       setOpponents(prev => [...prev, newOpp]);
@@ -347,6 +361,26 @@ const App: React.FC = () => {
 
   const handleUpdateOpponent = (updated: Opponent) => {
       setOpponents(prev => prev.map(p => p.id === updated.id ? updated : p));
+  };
+
+  // --- CHAT PERSISTENCE ---
+  const getActiveChatHistory = () => {
+      if (analysisTargetType === 'player' && activePlayer) {
+          return activePlayer.chatHistory || [];
+      } else if (analysisTargetType === 'opponent' && activeOpponent) {
+          return activeOpponent.chatHistory || [];
+      }
+      return generalChatHistory;
+  };
+
+  const handleSaveChat = (messages: ChatMessage[]) => {
+      if (analysisTargetType === 'player' && activePlayer) {
+          setPlayers(prev => prev.map(p => p.id === activePlayer.id ? { ...p, chatHistory: messages } : p));
+      } else if (analysisTargetType === 'opponent' && activeOpponent) {
+          setOpponents(prev => prev.map(o => o.id === activeOpponent.id ? { ...o, chatHistory: messages } : o));
+      } else {
+          setGeneralChatHistory(messages);
+      }
   };
 
   // --- SAVING LOGIC ---
@@ -597,7 +631,7 @@ const App: React.FC = () => {
                   <span className="text-xl font-bold text-gray-900">SmashAI</span>
                   <div className="flex items-center gap-2">
                      <button onClick={() => setIsSettingsOpen(true)} className="p-2 text-gray-500 hover:text-gray-900 bg-gray-50 rounded-lg border border-gray-100">
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                      </button>
                   </div>
                 </header>
@@ -781,7 +815,13 @@ const App: React.FC = () => {
                     </div>
                 </div>
 
-                <ChatCoach analysisContext={analysis} playerContext={activePlayer} />
+                <ChatCoach 
+                    analysisContext={analysis} 
+                    playerContext={analysisTargetType === 'player' ? activePlayer : null} 
+                    opponentContext={analysisTargetType === 'opponent' ? activeOpponent : null}
+                    savedHistory={getActiveChatHistory()}
+                    onSave={handleSaveChat}
+                />
                 <MobileNav viewMode={viewMode} setViewMode={setViewMode} />
                 <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
               </main>
