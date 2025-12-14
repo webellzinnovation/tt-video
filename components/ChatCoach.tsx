@@ -119,6 +119,18 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
 
   // Helper to generate the data-rich context prompt for the system instruction
   const getContextSystemPrompt = () => {
+      // Format Equipment string
+      const getEquipmentString = (entity: Player | Opponent) => {
+          if (!entity.equipment) return "EQUIPMENT: Not specified.";
+          const eq = entity.equipment;
+          return `
+          EQUIPMENT PROFILE:
+          - Blade: ${eq.blade || 'Unknown'}
+          - Forehand: ${eq.forehand.name || 'Unknown model'} (${eq.forehand.type}, ${eq.forehand.color})
+          - Backhand: ${eq.backhand.name || 'Unknown model'} (${eq.backhand.type}, ${eq.backhand.color})
+          `;
+      };
+
       if (playerContext) {
           // Serialize last 5 analysis sessions for history
           const historySummary = playerContext.history.slice(-5).map(h => 
@@ -133,6 +145,7 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
           - Coach's Overview: ${playerContext.overview}
           - Strengths: ${playerContext.strengths.join(', ')}
           - Weaknesses: ${playerContext.weaknesses.join(', ')}
+          ${getEquipmentString(playerContext)}
           
           RECENT TRAINING HISTORY (Use this to track progress):
           ${historySummary || "No previous training sessions recorded."}
@@ -140,6 +153,7 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
           INSTRUCTIONS:
           - Always refer to "${playerContext.name}" by name.
           - Use the history to see if they are improving on past weaknesses.
+          - Consider how their equipment (rubbers/blade) influences their technique and shots.
           - If the user asks about "last session", refer to the most recent entry in the history above.`;
       } 
       
@@ -157,6 +171,7 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
           - Assessment: ${opponentContext.scoutingReport}
           - Threat Profile: ${opponentContext.keyStrengths.join(', ')}
           - Exploitation Plan: ${opponentContext.exploitableWeaknesses.join(', ')}
+          ${getEquipmentString(opponentContext)}
           
           TACTICAL MATRIX (Technical Weaknesses):
           ${matrix}
@@ -166,7 +181,8 @@ export const ChatCoach: React.FC<ChatCoachProps> = ({
           
           INSTRUCTIONS:
           - Be ruthless. Focus on how to beat ${opponentContext.name}.
-          - Refer to specific tactical matrix data (e.g. "Attack their weak ${opponentContext.scoutingAttributes?.weakZone || 'zone'}").`;
+          - Refer to specific tactical matrix data (e.g. "Attack their weak ${opponentContext.scoutingAttributes?.weakZone || 'zone'}").
+          - If they use special equipment (Pips/Anti), suggest tactics specifically for that rubber type.`;
       }
 
       return "You are in General Coaching Mode. The user has not selected a specific player or opponent profile yet. Answer general table tennis questions.";
