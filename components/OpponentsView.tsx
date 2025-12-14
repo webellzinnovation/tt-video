@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
-import { Opponent, AnalysisData, Equipment, RubberColor, RubberType } from '../types';
+import { Opponent, AnalysisData, Equipment, RubberColor, RubberType, ChatMessage } from '../types';
 import { Button } from './Button';
+import { ChatCoach } from './ChatCoach';
 
 interface OpponentsViewProps {
   opponents: Opponent[];
@@ -109,6 +110,14 @@ export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack,
       }
   };
 
+  const handleChatSave = (messages: ChatMessage[]) => {
+      if (selectedOpponent) {
+          const updated = { ...selectedOpponent, chatHistory: messages };
+          setSelectedOpponent(updated);
+          onUpdateOpponent(updated);
+      }
+  };
+
   if (opponents.length === 0 && !isCreating) {
       return (
           <div className="flex flex-col items-center justify-center h-full p-8 text-center space-y-6">
@@ -193,7 +202,7 @@ export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack,
       {/* 2. Main Content Wrapper */}
       <div className={`flex-1 flex flex-col overflow-hidden relative ${!isDetailViewActive ? 'hidden lg:flex' : 'flex'}`}>
           {selectedOpponent ? (
-            <div className="flex-1 flex overflow-hidden">
+            <div className="flex-1 flex overflow-hidden relative">
                 <div className="flex-1 overflow-y-auto p-4 lg:p-10">
                   <div className="max-w-4xl mx-auto space-y-8 pb-20 md:pb-0">
                       
@@ -508,6 +517,14 @@ export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack,
                       </div>
                   </div>
                 </div>
+                
+                {/* Scouting Chat Bubble */}
+                <ChatCoach 
+                    analysisContext={null}
+                    opponentContext={selectedOpponent}
+                    savedHistory={selectedOpponent?.chatHistory || []}
+                    onSave={handleChatSave}
+                />
             </div>
           ) : (
              <div className="flex flex-col items-center justify-center h-full text-center text-gray-400">
