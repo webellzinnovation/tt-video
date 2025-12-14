@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type, Content } from "@google/genai";
-import { AnalysisData, Player, Opponent, ChatMessage } from "../types";
+import { AnalysisData, Player, Opponent, ChatMessage, DetailLevel } from "../types";
 
 // Initialize client strictly with environment variable as per guidelines.
 // CRITICAL FIX: Use a placeholder string if process.env.API_KEY is undefined.
@@ -83,13 +83,29 @@ async function retryOperation<T>(operation: () => Promise<T>, retries = 3, initi
   throw lastError;
 }
 
-export const analyzeVideoFrames = async (base64Frames: string[], playerDescription?: string): Promise<AnalysisData> => {
+export const analyzeVideoFrames = async (base64Frames: string[], playerDescription?: string, detailLevel: DetailLevel = 'detailed'): Promise<AnalysisData> => {
   validateApiKey(); // Ensure we don't waste a call if key is missing
   return retryOperation(async () => {
     try {
       const model = "gemini-2.5-flash"; // Optimized for free tier and video analysis
       
-      const promptText = `Analyze this table tennis sequence with extreme technical depth.
+      let levelInstruction = "";
+      switch (detailLevel) {
+        case 'basic':
+            levelInstruction = "Provide a simplified, high-level summary suitable for a beginner. Focus only on the 2-3 most critical issues to fix. Avoid complex biomechanical jargon. Keep the analysis concise.";
+            break;
+        case 'expert':
+            levelInstruction = "Provide an ELITE-LEVEL technical analysis suitable for a professional coach or national team player. Focus on subtle biomechanics (kinetic chain, micro-adjustments), advanced footwork patterns, and complex tactical implications. Be extremely rigorous and technical.";
+            break;
+        case 'detailed':
+        default:
+            levelInstruction = "Analyze with technical depth suitable for a competitive club player. Cover mechanics, footwork, and tactics comprehensively.";
+            break;
+      }
+
+      const promptText = `Analyze this table tennis sequence. Level: ${detailLevel.toUpperCase()}.
+      ${levelInstruction}
+      
       ${playerDescription ? `IMPORTANT: Focus strictly on the player matching this description: "${playerDescription}".` : 'Identify the primary player (closest or most visible).'}
       Suggest a nickname for the player based on their visual appearance or style.
       
@@ -168,12 +184,28 @@ export const analyzeVideoFrames = async (base64Frames: string[], playerDescripti
   });
 };
 
-export const analyzeOpponentFrames = async (base64Frames: string[], opponentDescription?: string): Promise<AnalysisData> => {
+export const analyzeOpponentFrames = async (base64Frames: string[], opponentDescription?: string, detailLevel: DetailLevel = 'detailed'): Promise<AnalysisData> => {
     validateApiKey();
     return retryOperation(async () => {
       const model = "gemini-2.5-flash";
       
-      const promptText = `Analyze this opponent for a COMPETITIVE SCOUTING REPORT.
+      let levelInstruction = "";
+      switch (detailLevel) {
+        case 'basic':
+            levelInstruction = "Provide a simple overview of the opponent. Identify their main style and one clear weakness to target. Keep the analysis simple and easy to remember.";
+            break;
+        case 'expert':
+            levelInstruction = "Provide a PRO-LEVEL scouting report. Look for subtle tells in their service motion, specific return patterns under pressure, and complex tactical sequences to exploit them. Assume high-level play.";
+            break;
+        case 'detailed':
+        default:
+            levelInstruction = "Provide a competitive scouting report. Identify threats, weaknesses, and tactical patterns.";
+            break;
+      }
+
+      const promptText = `Analyze this opponent for a COMPETITIVE SCOUTING REPORT. Level: ${detailLevel.toUpperCase()}.
+      ${levelInstruction}
+      
       ${opponentDescription ? `Focus on the opponent: "${opponentDescription}".` : 'Identify the opponent (usually the far player or the one being analyzed).'}
       
       OBJECTIVE: Find the quickest path to victory against this player.

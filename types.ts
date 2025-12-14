@@ -100,3 +100,5 @@ export enum ViewMode {
   PLAYERS = 'PLAYERS',
   OPPONENTS = 'OPPONENTS'
 }
+
+export type DetailLevel = 'basic' | 'detailed' | 'expert';

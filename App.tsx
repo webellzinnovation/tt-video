@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { analyzeVideoFrames, analyzeOpponentFrames, synthesizePlayerProfile, synthesizeOpponentProfile } from './services/geminiService';
-import { AnalysisData, AppState, Player, Opponent, ViewMode, ChatMessage } from './types';
+import { AnalysisData, AppState, Player, Opponent, ViewMode, ChatMessage, DetailLevel } from './types';
 import { ChatCoach } from './components/ChatCoach';
 import { Button } from './components/Button';
 import { PlayersView } from './components/PlayersView';
@@ -213,6 +213,8 @@ const App: React.FC = () => {
   const [targetPlayerDesc, setTargetPlayerDesc] = useState('');
   // Determines if we are coaching a player or scouting an opponent
   const [analysisTargetType, setAnalysisTargetType] = useState<'player' | 'opponent'>('player');
+  // New state for analysis detail level
+  const [detailLevel, setDetailLevel] = useState<DetailLevel>('detailed');
 
   const [isVideoExpanded, setIsVideoExpanded] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -302,9 +304,9 @@ const App: React.FC = () => {
       
       let result;
       if (analysisTargetType === 'opponent') {
-         result = await analyzeOpponentFrames(frames, targetPlayerDesc);
+         result = await analyzeOpponentFrames(frames, targetPlayerDesc, detailLevel);
       } else {
-         result = await analyzeVideoFrames(frames, targetPlayerDesc);
+         result = await analyzeVideoFrames(frames, targetPlayerDesc, detailLevel);
       }
 
       setAnalysis(result);
@@ -765,6 +767,24 @@ const App: React.FC = () => {
                                                             {analysisTargetType === 'opponent' ? 'Identify Opponent' : 'Identify Target Player'}
                                                         </label>
                                                         <input type="text" value={targetPlayerDesc} onChange={(e) => setTargetPlayerDesc(e.target.value)} placeholder="e.g. Red shirt..." className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-gray-900 text-center focus:ring-2 focus:ring-gray-900 placeholder-gray-400 outline-none text-sm" onClick={(e) => e.stopPropagation()} />
+                                                        
+                                                        {/* Detail Level Selector */}
+                                                        <div className="grid grid-cols-3 gap-1 bg-gray-100 p-1 rounded-xl mt-4">
+                                                            {(['basic', 'detailed', 'expert'] as DetailLevel[]).map((level) => (
+                                                                <button
+                                                                    key={level}
+                                                                    onClick={() => setDetailLevel(level)}
+                                                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${
+                                                                        detailLevel === level 
+                                                                        ? (analysisTargetType === 'opponent' ? 'bg-red-600 text-white shadow-md' : 'bg-gray-900 text-white shadow-md') 
+                                                                        : 'text-gray-400 hover:text-gray-900 hover:bg-white'
+                                                                    }`}
+                                                                >
+                                                                    {level}
+                                                                </button>
+                                                            ))}
+                                                        </div>
+
                                                         <Button onClick={startAnalysis} className={`w-full mt-4 text-sm py-3 rounded-xl shadow-lg font-bold ${analysisTargetType === 'opponent' ? 'bg-red-600 hover:bg-red-700' : ''}`}>
                                                             {analysisTargetType === 'opponent' ? 'Start Scouting' : 'Analyze Rally'}
                                                         </Button>
@@ -774,7 +794,7 @@ const App: React.FC = () => {
                                            {appState === AppState.ANALYZING && (
                                                <div className="absolute inset-0 bg-white/90 backdrop-blur-md flex flex-col items-center justify-center">
                                                    <div className="w-16 h-16 border-4 border-gray-200 border-t-gray-900 rounded-full animate-spin mb-4"></div>
-                                                   <p className="text-gray-900 font-bold animate-pulse text-lg">Analyzing...</p>
+                                                   <p className="text-gray-900 font-bold animate-pulse text-lg">Analyzing ({detailLevel})...</p>
                                                </div>
                                            )}
                                        </div>
