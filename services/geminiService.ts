@@ -255,8 +255,19 @@ export const synthesizePlayerProfile = async (currentProfile: Player | null, new
     return retryOperation(async () => {
       const model = "gemini-2.5-flash"; // Optimized for speed and cost
       
+      const fhName = currentProfile?.equipment?.forehand.name ? `${currentProfile.equipment.forehand.name} ` : '';
+      const bhName = currentProfile?.equipment?.backhand.name ? `${currentProfile.equipment.backhand.name} ` : '';
+
+      const equipmentInfo = currentProfile?.equipment
+        ? `Known Equipment: Blade: ${currentProfile.equipment.blade || 'Unknown'}, 
+           FH: ${fhName}[${currentProfile.equipment.forehand.type}] (${currentProfile.equipment.forehand.color}), 
+           BH: ${bhName}[${currentProfile.equipment.backhand.type}] (${currentProfile.equipment.backhand.color}).`
+        : "Equipment: Not specified yet.";
+
       const prompt = `
       You are updating a table tennis player's master coaching profile.
+      
+      ${equipmentInfo}
       
       Current Profile Overview: ${currentProfile ? currentProfile.overview : "New Player"}
       Current Strengths: ${currentProfile ? currentProfile.strengths.join(", ") : "None"}
@@ -272,8 +283,9 @@ export const synthesizePlayerProfile = async (currentProfile: Player | null, new
       Task:
       1. Create/Update a "Master Overview" that synthesizes the player's long-term development. Mention if they are improving or if new issues are appearing.
       2. Create a refined list of "Aggregated Strengths" (max 5) and "Aggregated Weaknesses" (max 5) based on the combined evidence.
-      3. Determine the player's overall "Style" (short label, e.g., "Offensive Looper").
-      4. Provide a "detailedStyleDescription" (1-2 sentences) explaining the nuances of their playing style, grip, or tendencies.
+      3. Determine the player's overall "Style" (short label, e.g., "Offensive Looper", "Modern Defender"). 
+         IMPORTANT: If the equipment indicates Pips (Short/Long) or Anti-spin, incorporate that into the style determination (e.g. "Short Pips Hitter" or "Long Pips Chopper").
+      4. Provide a "detailedStyleDescription" (1-2 sentences) explaining the nuances of their playing style, grip, or tendencies, specifically referencing how their equipment supports (or limits) this style.
       
       Return JSON.
       `;
@@ -300,7 +312,12 @@ export const synthesizePlayerProfile = async (currentProfile: Player | null, new
       });
 
       if (response.text) {
-          return JSON.parse(response.text);
+          const result = JSON.parse(response.text);
+          // Preserve equipment in the result
+          if (currentProfile?.equipment) {
+             (result as any).equipment = currentProfile.equipment;
+          }
+          return result;
       }
       throw new Error("Failed to synthesize profile");
     });
@@ -311,9 +328,20 @@ export const synthesizeOpponentProfile = async (currentProfile: Opponent | null,
     return retryOperation(async () => {
       const model = "gemini-2.5-flash";
       
+      const fhName = currentProfile?.equipment?.forehand.name ? `${currentProfile.equipment.forehand.name} ` : '';
+      const bhName = currentProfile?.equipment?.backhand.name ? `${currentProfile.equipment.backhand.name} ` : '';
+
+      const equipmentInfo = currentProfile?.equipment
+        ? `Known Opponent Equipment: Blade: ${currentProfile.equipment.blade || 'Unknown'}, 
+           FH: ${fhName}[${currentProfile.equipment.forehand.type}] (${currentProfile.equipment.forehand.color}), 
+           BH: ${bhName}[${currentProfile.equipment.backhand.type}] (${currentProfile.equipment.backhand.color}).`
+        : "Opponent Equipment: Not specified yet.";
+
       const prompt = `
       You are updating a SCOUTING DOSSIER for a tournament opponent.
       
+      ${equipmentInfo}
+
       Current Report: ${currentProfile ? currentProfile.scoutingReport : "New Opponent"}
       Known Weapons: ${currentProfile ? currentProfile.keyStrengths.join(", ") : "None"}
       Known Weaknesses: ${currentProfile ? currentProfile.exploitableWeaknesses.join(", ") : "None"}
@@ -330,9 +358,10 @@ export const synthesizeOpponentProfile = async (currentProfile: Opponent | null,
 
       Task:
       1. Create a "Scouting Report" summary (Dossier style). Focus on Threat Level and Winning Strategy.
+         IMPORTANT: If their equipment is unusual (Long Pips, Anti-spin, Short Pips), you MUST explain the specific tactics to defeat that equipment (e.g. "Play no-spin to the long pips").
       2. Refine "Key Strengths" (The most dangerous shots).
       3. Refine "Exploitable Weaknesses" (The specific gaps to target).
-      4. Update Style info.
+      4. Update Style info based on observation and equipment.
       5. Update/Refine the "Tactical Matrix" (scoutingAttributes) based on the most recent and accurate data.
       
       Return JSON.
@@ -373,7 +402,12 @@ export const synthesizeOpponentProfile = async (currentProfile: Opponent | null,
       });
 
       if (response.text) {
-          return JSON.parse(response.text);
+          const result = JSON.parse(response.text);
+          // Preserve equipment in the result
+          if (currentProfile?.equipment) {
+             (result as any).equipment = currentProfile.equipment;
+          }
+          return result;
       }
       throw new Error("Failed to synthesize opponent profile");
     });

@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Opponent, AnalysisData } from '../types';
+import { Opponent, AnalysisData, Equipment, RubberColor, RubberType } from '../types';
 import { Button } from './Button';
 
 interface OpponentsViewProps {
@@ -11,6 +11,9 @@ interface OpponentsViewProps {
   onRecordVideo: (opponent: Opponent) => void;
   onOpenSettings?: () => void;
 }
+
+const RUBBER_TYPES: RubberType[] = ['Inverted', 'Short Pips', 'Medium Pips', 'Long Pips', 'Anti-Spin'];
+const RUBBER_COLORS: RubberColor[] = ['Red', 'Black', 'Blue', 'Pink', 'Green', 'Violet'];
 
 // Local Component for Scouting Grid
 const ScoutAttribute: React.FC<{ label: string; value: string; color: string }> = ({ label, value, color }) => (
@@ -33,6 +36,14 @@ export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack,
   const [isEditingName, setIsEditingName] = useState(false);
   const [editNameValue, setEditNameValue] = useState('');
 
+  // Edit Equipment State
+  const [isEditingEquipment, setIsEditingEquipment] = useState(false);
+  const [equipmentForm, setEquipmentForm] = useState<Equipment>({
+      blade: '',
+      forehand: { color: 'Black', type: 'Inverted' },
+      backhand: { color: 'Red', type: 'Inverted' }
+  });
+
   // Creation State
   const [isCreating, setIsCreating] = useState(false);
   const [newOpponentName, setNewOpponentName] = useState('');
@@ -50,6 +61,7 @@ export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack,
   const handleOpponentClick = (opponent: Opponent) => {
       setSelectedOpponent(opponent);
       setIsEditingName(false);
+      setIsEditingEquipment(false);
       setIsDetailViewActive(true); 
   };
 
@@ -66,6 +78,26 @@ export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack,
           onUpdateOpponent(updated);
           setSelectedOpponent(updated);
           setIsEditingName(false);
+      }
+  };
+
+  const startEditingEquipment = () => {
+      if (selectedOpponent) {
+          setEquipmentForm(selectedOpponent.equipment || {
+              blade: '',
+              forehand: { color: 'Black', type: 'Inverted', name: '' },
+              backhand: { color: 'Red', type: 'Inverted', name: '' }
+          });
+          setIsEditingEquipment(true);
+      }
+  };
+
+  const saveEquipment = () => {
+      if (selectedOpponent) {
+          const updated = { ...selectedOpponent, equipment: equipmentForm };
+          onUpdateOpponent(updated);
+          setSelectedOpponent(updated);
+          setIsEditingEquipment(false);
       }
   };
 
@@ -177,7 +209,7 @@ export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack,
                             </button>
                              {onOpenSettings && (
                                 <button onClick={onOpenSettings} className="p-2 text-gray-500 hover:text-gray-900 bg-gray-50 rounded-lg border border-gray-100">
-                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                                 </button>
                             )}
                           </div>
@@ -246,6 +278,127 @@ export const OpponentsView: React.FC<OpponentsViewProps> = ({ opponents, onBack,
                                    </Button>
                                </div>
                           </div>
+                      </div>
+
+                      {/* Equipment Profile Card */}
+                      <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm">
+                          <div className="flex justify-between items-center mb-4">
+                              <h3 className="text-xs uppercase tracking-wider text-gray-400 font-bold flex items-center gap-2">
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+                                Equipment Profile
+                              </h3>
+                              {!isEditingEquipment && (
+                                <button onClick={startEditingEquipment} className="text-xs font-bold text-gray-900 hover:text-blue-600 transition-colors">Edit</button>
+                              )}
+                          </div>
+                          
+                          {isEditingEquipment ? (
+                              <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-4 animate-fade-in-up">
+                                  <div>
+                                      <label className="text-xs font-bold text-gray-500 mb-1 block">Blade</label>
+                                      <input 
+                                          type="text" 
+                                          value={equipmentForm.blade}
+                                          onChange={e => setEquipmentForm({...equipmentForm, blade: e.target.value})}
+                                          placeholder="e.g. Butterfly Viscaria"
+                                          className="w-full text-sm border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-gray-900 outline-none"
+                                      />
+                                  </div>
+                                  <div className="grid grid-cols-2 gap-4">
+                                      <div>
+                                          <label className="text-xs font-bold text-gray-500 mb-1 block">Forehand</label>
+                                          <div className="space-y-2">
+                                              <input 
+                                                  type="text" 
+                                                  value={equipmentForm.forehand.name || ''}
+                                                  onChange={e => setEquipmentForm({...equipmentForm, forehand: { ...equipmentForm.forehand, name: e.target.value }})}
+                                                  placeholder="Model (e.g. Tenergy)"
+                                                  className="w-full text-sm border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-gray-900 outline-none"
+                                              />
+                                              <select 
+                                                  value={equipmentForm.forehand.type}
+                                                  onChange={e => setEquipmentForm({...equipmentForm, forehand: { ...equipmentForm.forehand, type: e.target.value as RubberType }})}
+                                                  className="w-full text-sm border border-gray-300 rounded-lg p-2 bg-white"
+                                              >
+                                                  {RUBBER_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                                              </select>
+                                              <select 
+                                                  value={equipmentForm.forehand.color}
+                                                  onChange={e => setEquipmentForm({...equipmentForm, forehand: { ...equipmentForm.forehand, color: e.target.value as RubberColor }})}
+                                                  className="w-full text-sm border border-gray-300 rounded-lg p-2 bg-white"
+                                              >
+                                                  {RUBBER_COLORS.map(c => <option key={c} value={c}>{c}</option>)}
+                                              </select>
+                                          </div>
+                                      </div>
+                                      <div>
+                                          <label className="text-xs font-bold text-gray-500 mb-1 block">Backhand</label>
+                                          <div className="space-y-2">
+                                              <input 
+                                                  type="text" 
+                                                  value={equipmentForm.backhand.name || ''}
+                                                  onChange={e => setEquipmentForm({...equipmentForm, backhand: { ...equipmentForm.backhand, name: e.target.value }})}
+                                                  placeholder="Model (e.g. Dignics)"
+                                                  className="w-full text-sm border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-gray-900 outline-none"
+                                              />
+                                              <select 
+                                                  value={equipmentForm.backhand.type}
+                                                  onChange={e => setEquipmentForm({...equipmentForm, backhand: { ...equipmentForm.backhand, type: e.target.value as RubberType }})}
+                                                  className="w-full text-sm border border-gray-300 rounded-lg p-2 bg-white"
+                                              >
+                                                  {RUBBER_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                                              </select>
+                                              <select 
+                                                  value={equipmentForm.backhand.color}
+                                                  onChange={e => setEquipmentForm({...equipmentForm, backhand: { ...equipmentForm.backhand, color: e.target.value as RubberColor }})}
+                                                  className="w-full text-sm border border-gray-300 rounded-lg p-2 bg-white"
+                                              >
+                                                  {RUBBER_COLORS.map(c => <option key={c} value={c}>{c}</option>)}
+                                              </select>
+                                          </div>
+                                      </div>
+                                  </div>
+                                  <div className="flex justify-end gap-2 pt-2">
+                                      <Button variant="ghost" onClick={() => setIsEditingEquipment(false)} className="py-1.5 px-3 text-xs">Cancel</Button>
+                                      <Button onClick={saveEquipment} className="py-1.5 px-3 text-xs">Save Profile</Button>
+                                  </div>
+                              </div>
+                          ) : (
+                              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                  <div className="flex flex-col">
+                                      <span className="text-[10px] font-bold text-gray-400 uppercase">Blade</span>
+                                      <span className="text-sm font-bold text-gray-900">{selectedOpponent.equipment?.blade || "Not specified"}</span>
+                                  </div>
+                                  <div className="flex flex-col">
+                                      <span className="text-[10px] font-bold text-gray-400 uppercase">Forehand</span>
+                                      {selectedOpponent.equipment ? (
+                                        <div className="flex items-center gap-2">
+                                            <span className={`w-3 h-3 rounded-full border border-gray-200 shadow-sm`} style={{ backgroundColor: selectedOpponent.equipment.forehand.color.toLowerCase() === 'black' ? '#111' : (selectedOpponent.equipment.forehand.color.toLowerCase() === 'red' ? '#ef4444' : selectedOpponent.equipment.forehand.color.toLowerCase()) }}></span>
+                                            <div>
+                                                {selectedOpponent.equipment.forehand.name && (
+                                                    <span className="text-xs font-bold text-gray-900 block">{selectedOpponent.equipment.forehand.name}</span>
+                                                )}
+                                                <span className="text-xs font-medium text-gray-500">{selectedOpponent.equipment.forehand.type}</span>
+                                            </div>
+                                        </div>
+                                      ) : <span className="text-sm text-gray-400 italic">Not set</span>}
+                                  </div>
+                                  <div className="flex flex-col">
+                                      <span className="text-[10px] font-bold text-gray-400 uppercase">Backhand</span>
+                                      {selectedOpponent.equipment ? (
+                                        <div className="flex items-center gap-2">
+                                            <span className={`w-3 h-3 rounded-full border border-gray-200 shadow-sm`} style={{ backgroundColor: selectedOpponent.equipment.backhand.color.toLowerCase() === 'black' ? '#111' : (selectedOpponent.equipment.backhand.color.toLowerCase() === 'red' ? '#ef4444' : selectedOpponent.equipment.backhand.color.toLowerCase()) }}></span>
+                                            <div>
+                                                {selectedOpponent.equipment.backhand.name && (
+                                                    <span className="text-xs font-bold text-gray-900 block">{selectedOpponent.equipment.backhand.name}</span>
+                                                )}
+                                                <span className="text-xs font-medium text-gray-500">{selectedOpponent.equipment.backhand.type}</span>
+                                            </div>
+                                        </div>
+                                      ) : <span className="text-sm text-gray-400 italic">Not set</span>}
+                                  </div>
+                              </div>
+                          )}
                       </div>
 
                       {/* Scouting Grid (Tactical Matrix) - Persistent Display */}

@@ -5,6 +5,23 @@ export interface ChatMessage {
   timestamp: number;
 }
 
+export type RubberType = 'Inverted' | 'Short Pips' | 'Medium Pips' | 'Long Pips' | 'Anti-Spin' | 'Unknown';
+export type RubberColor = 'Red' | 'Black' | 'Pink' | 'Violet' | 'Green' | 'Blue' | 'Unknown';
+
+export interface Equipment {
+  blade: string;
+  forehand: {
+    name?: string; // Optional specific model name (e.g. "Tenergy 05")
+    color: RubberColor;
+    type: RubberType;
+  };
+  backhand: {
+    name?: string; // Optional specific model name
+    color: RubberColor;
+    type: RubberType;
+  };
+}
+
 export interface AnalysisData {
   id: string;
   timestamp: number;
@@ -41,6 +58,7 @@ export interface Player {
   overview: string; // Long-term AI summary of the player
   strengths: string[]; // Aggregated strengths
   weaknesses: string[]; // Aggregated weaknesses
+  equipment?: Equipment; // Equipment profile
   chatHistory: ChatMessage[]; // Saved chat history for this player
   history: AnalysisData[]; // List of all past analyses
   lastUpdated: number;
@@ -54,6 +72,7 @@ export interface Opponent {
   scoutingReport: string; // "How to beat this player"
   keyStrengths: string[]; // Things to watch out for
   exploitableWeaknesses: string[]; // Things to attack
+  equipment?: Equipment; // Equipment profile
   // Persistent Scouting Grid
   scoutingAttributes?: {
     forehand: string;
